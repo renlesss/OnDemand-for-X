@@ -268,30 +268,23 @@
     return r && r.mock;
   }
 
+  // made-up posts and people for the screenshots and demo animations: nobody real, nothing from X.
+  // The screenshots start with the last three of the list.
   const DEMO_POSTS = [
-    ['Layla Haddad', 'layla', 'Sunrise from the balcony this morning. The city is so quiet before six.'],
-    ['Sam Okafor', 'samok', 'Finished the first draft! Three months of evenings. Now it rests for a week before I touch it again.'],
-    ['Mia Chen', 'miachen', 'Tiny tip: if your sourdough is dense, check how warm the kitchen is before blaming the starter.'],
-    ['Yusuf Demir', 'yusufd', 'Long walk by the water, no phone for an hour. Highly recommended.'],
-    ['Clara Dubois', 'clara_d', 'Rereading my favourite novel for the fifth time. Still finding sentences I somehow missed.'],
-    ['Diego Alvarez', 'diegoal', 'Coffee, a rainy window, and a to-do list that finally fits on one page.'],
-    ['Noor Saleh', 'noors', 'Small win: fixed a bug that had annoyed me for two weeks. It was one missing comma.'],
-    ['Tomás Ribeiro', 'tribeiro', 'The best part of a trip is the unplanned hour between two planned things.'],
-    ['Ines Moreau', 'ines_m', 'Planted tomatoes on the windowsill. Ask me again in August how that went.'],
-    ['Kemal Arslan', 'kemala', 'Learning to cook one new dish a week. This week: a very humble omelette.'],
-  ];
-  const DEMO_POSTS_AR = [
-    ['ليلى حداد', 'layla', 'شروق الشمس من الشرفة هالصباح. المدينة هادية قبل السادسة.'],
-    ['سامي العلي', 'samiali', 'خلصت المسودة الأولى! ثلاثة شهور من السهر. الحين تستريح أسبوع قبل ما ألمسها.'],
-    ['نورة السالم', 'noura_s', 'نصيحة صغيرة: إذا طلع العجين ثقيل، شوف حرارة المطبخ قبل لا تلوم الخميرة.'],
-    ['يوسف دمير', 'yusufd', 'مشي طويل جنب البحر بدون جوال لمدة ساعة. أنصح فيه.'],
-    ['مريم الخطيب', 'maryam_k', 'أعيد قراءة روايتي المفضلة للمرة الخامسة وما زلت ألقى جملاً فاتتني.'],
-    ['عمر الراشد', 'omar_r', 'قهوة ونافذة ماطرة وقائمة مهام أخيراً تكفيها صفحة وحدة.'],
+    ['lowkey lorna', 'lorna_lowkey', 'touch grass challenge, day 1: the grass was fine. the wifi was worse'],
+    ['soft reminder', 'soft_reminder_9', 'reminder: you do not have to answer that message today'],
+    ['grumpy toast', 'grumpy_toast', 'my cat stared at an empty wall for 20 minutes and honestly? valid'],
+    ['tiny wins club', 'tinywinsclub', 'tiny victory: made my bed. it is 9pm. we take those'],
+    ['tepid takes', 'tepid_takes', 'unpopular opinion: a feed that ends is a feature, not a bug'],
+    ['tab hoarder', 'tab_hoarder', 'somebody tell 2am me that the laundry will still be there tomorrow'],
+    ['pixel bunny', 'pixel_bunny', 'no thoughts, just 14 open tabs and a dream'],
+    ['mochi.exe', 'mochi_exe', 'me: five minutes on the timeline. me at 3:47am: one more scroll.'],
+    ['raccoon hours', 'raccoon_hours', "TIL octopuses have three hearts and i have zero idea what i'm doing"],
+    ['kai (awake)', 'kai_awake', 'AITA for muting the group chat that sends 200 voice notes a day'],
   ];
   function demoize(it) {
     const k = Math.abs(it.i) + (it.i < 0 ? 3 : 0);
-    const pool = RTL ? DEMO_POSTS_AR : DEMO_POSTS;
-    const d = pool[k % pool.length];
+    const d = DEMO_POSTS[k % DEMO_POSTS.length];
     it.type = 'post';
     it.h = 112 + ((k * 7) % 4) * 14;
     it.demo = { name: d[0], handle: d[1], text: d[2], hue: (k * 47) % 360, likes: 12 + ((k * 31) % 480), replies: 1 + ((k * 7) % 40), reposts: (k * 5) % 60 };
@@ -418,14 +411,14 @@
     art.style.height = it.h + 'px';
     if (DEMO && it.demo) {
       const d = it.demo;
-      const av = el('div', { class: 'd-av', 'aria-hidden': 'true' }, d.name[0]);
+      const av = el('div', { class: 'd-av', 'aria-hidden': 'true' }, d.name[0].toUpperCase());
       av.style.background = `hsl(${d.hue} 55% 42%)`;
       const body = el('div', { class: 'd-body' });
-      const nm = el('div', { 'data-testid': 'User-Name' });
+      const nm = el('div', { 'data-testid': 'User-Name', dir: 'auto' });
       nm.appendChild(el('span', { class: 'd-name' }, d.name));
       nm.appendChild(el('span', { class: 'meta' }, ` @${d.handle} · 2h`));
       body.appendChild(nm);
-      body.appendChild(el('div', { 'data-testid': 'tweetText' }, d.text));
+      body.appendChild(el('div', { 'data-testid': 'tweetText', dir: 'auto' }, d.text));   // like X: English stays left-aligned in an Arabic interface
       const ico = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
       const acts = el('div', { class: 'd-actions' });
       acts.innerHTML = [

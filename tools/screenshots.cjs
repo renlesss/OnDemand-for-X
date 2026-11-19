@@ -4,7 +4,7 @@
  * Draws the screenshots used by the READMEs and the store listings from the SIMULATED feed in test/
  * (made-up posts and people, no real accounts, no X logo). Run: node tools/screenshots.cjs
  *
- *   docs/img/*.png                README
+ *   docs/img/*.png                README and website
  *   store/screenshots/*.png       1280x800 with a caption band, for the store listings
  *   store/assets/promo-*.png      the two optional promotional tiles of the Edge Add-ons listing (440x280, 1400x560)
  *   store/assets/social-preview-*.png   GitHub's social preview image (1280x640)
@@ -97,6 +97,7 @@ async function main() {
   // README (plain screenshots)
   save(IMG, 'panel-desktop.png', await raw(browser, { viewport: { width: 1280, height: 800 }, query: '?demo=1&theme=light' }));
   save(IMG, 'panel-mobile.png', await raw(browser, phone('dark', 'ar', true)));
+  save(IMG, 'panel-mobile-en.png', await raw(browser, phone('light', 'en', false)));
 
   // store (1280x800)
   save(STORE, '1-one-batch-at-a-time.png', await withBand(browser, await raw(browser, desk('light')),

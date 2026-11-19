@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnDemand for X (Twitter): your timeline, one batch at a time</title>
+<meta name="description" content="A free, open-source browser extension that ends the endless scroll on X (Twitter): the next batch of posts is requested only when you press a button.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://renlesss.github.io/OnDemand-for-X/">
+<link rel="alternate" hreflang="en" href="https://renlesss.github.io/OnDemand-for-X/">
+<link rel="alternate" hreflang="ar" href="https://renlesss.github.io/OnDemand-for-X/ar/">
+<link rel="alternate" hreflang="x-default" href="https://renlesss.github.io/OnDemand-for-X/">
+<link rel="icon" href="docs/site/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon128.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OnDemand for X">
+<meta property="og:title" content="OnDemand for X (Twitter): your timeline, one batch at a time">
+<meta property="og:description" content="A free, open-source browser extension that ends the endless scroll on X: the next batch of posts is requested only when you press a button.">
+<meta property="og:url" content="https://renlesss.github.io/OnDemand-for-X/">
+<meta property="og:image" content="https://renlesss.github.io/OnDemand-for-X/store/assets/social-preview-1280x640.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The OnDemand for X icon, its name and a timeline that stops with the button “Load a new batch”.">
+<meta property="og:locale" content="en">
+<meta property="og:locale:alternate" content="ar">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="docs/site/site.css">
+<script src="docs/site/demo.js" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false"><symbol id="glass" viewBox="0 0 30 45"><rect width="30" height="6" rx="2"/><rect y="39" width="30" height="6" rx="2"/><path d="M4 6L26 6L17.2 22.5L26 39L4 39L12.8 22.5Z"/></symbol></svg>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="site wrap">
+  <a class="brand" href="./"><img src="docs/site/icon.svg" width="36" height="36" alt=""><span>OnDemand for X<span class="sub"> (Twitter)</span></span></a>
+  <nav aria-label="Page sections">
+    <a href="#how">How it works</a>
+    <a href="#install">Install</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#faq">Questions</a>
+  </nav>
+  <div class="tools">
+    <a href="ar/" hreflang="ar" lang="ar">العربية</a>
+    <a href="https://github.com/renlesss/OnDemand-for-X">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+
+<section class="hero" aria-labelledby="top">
+  <div>
+    <h1 id="top"><span>Your timeline,</span> <span>one batch</span> <span>at a time<svg class="glyph" aria-hidden="true" focusable="false"><use href="#glass"/></svg></span></h1>
+    <p class="lead">X keeps loading posts while you scroll, so the feed never ends. OnDemand for X lets the first batch through, then holds the request for the next one until you press a button.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/">Get it for Firefox</a>
+      <a class="btn btn-secondary" href="#install">Chrome, Edge and Brave</a>
+    </div>
+    <p class="fine">Free and open source, and it collects nothing. Still a beta: <a href="#status">see what has been tested</a>.</p>
+  </div>
+
+  <div class="demo">
+    <h2 class="visually-hidden">Try it on a simulated timeline</h2>
+    <div class="phone" data-demo data-load="Load a new batch" data-loading="Loading…" data-restart="Start over" data-loaded="Batch {n} of {total} loaded" data-reset="Back to the first batch">
+      <div class="phone-bar"><strong>Timeline</strong><span>Simulation</span></div>
+      <div class="scroller" tabindex="0" role="region" aria-label="Simulated timeline">
+        <ol class="feed">
+          <li class="post"><span class="av" aria-hidden="true">ME</span><div><p class="who"><b>mochi.exe</b><span dir="ltr">@mochi_exe</span></p><p class="txt">me: five minutes on the timeline. me at 3:47am: one more scroll.</p></div></li>
+          <li class="post"><span class="av" aria-hidden="true">RH</span><div><p class="who"><b>raccoon hours</b><span dir="ltr">@raccoon_hours</span></p><p class="txt">TIL octopuses have three hearts and i have zero idea what i’m doing</p></div></li>
+          <li class="post"><span class="av" aria-hidden="true">KA</span><div><p class="who"><b>kai (awake)</b><span dir="ltr">@kai_awake</span></p><p class="txt">AITA for muting the group chat that sends 200 voice notes a day</p></div></li>
+          <li class="post" hidden><span class="av" aria-hidden="true">LL</span><div><p class="who"><b>lowkey lorna</b><span dir="ltr">@lorna_lowkey</span></p><p class="txt">touch grass challenge, day 1: the grass was fine. the wifi was worse</p></div></li>
+          <li class="post" hidden><span class="av" aria-hidden="true">SR</span><div><p class="who"><b>soft reminder</b><span dir="ltr">@soft_reminder_9</span></p><p class="txt">reminder: you do not have to answer that message today</p></div></li>
+          <li class="post" hidden><span class="av" aria-hidden="true">GT</span><div><p class="who"><b>grumpy toast</b><span dir="ltr">@grumpy_toast</span></p><p class="txt">my cat stared at an empty wall for 20 minutes and honestly? valid</p></div></li>
+          <li class="post" hidden><span class="av" aria-hidden="true">TW</span><div><p class="who"><b>tiny wins club</b><span dir="ltr">@tinywinsclub</span></p><p class="txt">tiny victory: made my bed. it is 9pm. we take those</p></div></li>
+          <li class="post" hidden><span class="av" aria-hidden="true">TT</span><div><p class="who"><b>tepid takes</b><span dir="ltr">@tepid_takes</span></p><p class="txt">unpopular opinion: a feed that ends is a feature, not a bug</p></div></li>
+          <li class="post" hidden><span class="av" aria-hidden="true">TH</span><div><p class="who"><b>tab hoarder</b><span dir="ltr">@tab_hoarder</span></p><p class="txt">somebody tell 2am me that the laundry will still be there tomorrow</p></div></li>
+        </ol>
+        <div class="skeleton" hidden aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="gate">
+          <svg class="glass" aria-hidden="true" focusable="false"><use href="#glass"/></svg>
+          <h3>Batch finished</h3>
+          <p>X has sent you nothing more. Press when you want a new batch.</p>
+          <button class="btn btn-primary" type="button" hidden>Load a new batch</button>
+        </div>
+      </div>
+      <p class="visually-hidden" role="status"></p>
+    </div>
+    <p class="fine demo-note">Made-up posts. Nothing is loaded from X.</p>
+    <noscript><p class="fine demo-note">The button needs JavaScript.</p></noscript>
+  </div>
+</section>
+
+<section class="section" id="how" aria-labelledby="how-h">
+  <h2 id="how-h">How it works</h2>
+  <div class="body">
+    <p class="intro">X sends a batch of posts and asks for the next one when you reach the bottom. The extension steps in at that one request.</p>
+    <ol class="steps">
+      <li><h3>Read the batch X gave you</h3><p>Scroll, like, reply and go back up through everything that arrived. Nothing is hidden or filtered.</p></li>
+      <li><h3>A panel appears at the end</h3><p>The request for the next page is held inside your browser. X is not asked for anything more.</p></li>
+      <li><h3>Press when you want more</h3><p>One batch arrives, then it waits again. You decide when.</p></li>
+    </ol>
+    <figure class="shot">
+      <picture>
+        <source media="(max-width: 600px)" srcset="docs/img/panel-mobile-en.png" width="824" height="1600">
+        <img src="docs/img/panel-desktop.png" width="1280" height="800" loading="lazy" decoding="async" alt="The panel that appears at the end of a batch on a simulated timeline: “Batch finished”, a Load a new batch button and a Settings link.">
+      </picture>
+      <figcaption>The real panel, on a simulated timeline with made-up posts (no real accounts).</figcaption>
+    </figure>
+    <p class="fine">The small spinner that X shows under the last post is normal: the page is waiting for a reply that you have not asked for yet.</p>
+  </div>
+</section>
+
+<section class="section" id="install" aria-labelledby="install-h">
+  <h2 id="install-h">Install</h2>
+  <div class="body">
+    <ul class="routes">
+      <li class="route">
+        <div>
+          <h3>Firefox <span class="badge"><a href="#status">Beta</a></span></h3>
+          <p>Firefox 128 or newer, on desktop and Android.</p>
+        </div>
+        <a class="btn btn-primary" href="https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/">Firefox Add-ons</a>
+      </li>
+      <li class="route">
+        <div>
+          <h3>Chrome, Edge, Brave and other Chromium browsers</h3>
+          <p>On desktop, and Lemur on Android. For now you install the release package yourself. It takes a minute.</p>
+          <ol>
+            <li>Download <code>ondemand-for-x-…-chromium.zip</code> from the releases page.</li>
+            <li>Unzip it into a folder you will keep.</li>
+            <li>Open <code>chrome://extensions</code> <span class="nowrap">(<code>edge://extensions</code> in Edge)</span>, turn on <em>Developer mode</em> and choose <em>Load unpacked</em>.</li>
+            <li>Pick the folder, then open x.com/home and refresh the page.</li>
+          </ol>
+          <p>Lemur on Android: open <em>Extensions</em> in the menu and add the package from a local file. The name of that option differs between Lemur versions.</p>
+        </div>
+        <a class="btn btn-secondary" href="https://github.com/renlesss/OnDemand-for-X/releases">Release packages</a>
+      </li>
+      <!-- Edge Add-ons: add a row here, with its link, once the listing is public -->
+    </ul>
+    <p class="fine">Every release includes a <code>SHA256SUMS.txt</code> with the checksum of each file. The full steps are in the <a href="https://github.com/renlesss/OnDemand-for-X#install">README</a>.</p>
+  </div>
+</section>
+
+<section class="section" id="why" aria-labelledby="why-h">
+  <h2 id="why-h">Why hold the request</h2>
+  <div class="body">
+    <p class="intro">Other tools fight the symptom. This is what each approach actually does.</p>
+    <table class="compare">
+      <thead><tr><th scope="col">Approach</th><th scope="col">What happens</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Hide the posts</th><td>X keeps loading pages behind your back and you simply don’t see them. The feed keeps handing you posts.</td></tr>
+        <tr><th scope="row">Block the request</th><td>X gets an error, shows “Something went wrong”, and often reloads or retries without stopping.</td></tr>
+        <tr class="us"><th scope="row">Hold the request (this extension)</th><td>The request waits inside your browser and X receives nothing. In our tests there is no error and no reload. You press the button when you want more.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="scope" aria-labelledby="scope-h">
+  <h2 id="scope-h">What it does and doesn’t do</h2>
+  <div class="body">
+    <div class="split">
+      <div>
+        <h3>It does</h3>
+        <ul class="ticks">
+          <li>Hold one request: the one X sends by itself when you reach the end of the Home timeline (For you and Following).</li>
+          <li>Let you read, like, reply and scroll back up through everything that has arrived.</li>
+          <li>Keep X waiting while the reply comes when you press: no reload and no error page. That is confirmed on a simulated X. How the real X behaves after a very long wait is what the beta is for.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>It doesn’t</h3>
+        <ul class="ticks no">
+          <li>Hide, filter or change posts.</li>
+          <li>Control the size of a batch. X decides that, and it changes.</li>
+          <li>Touch search, profiles, replies, lists or notifications. Only “the next page” of Home.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="privacy" aria-labelledby="privacy-h">
+  <h2 id="privacy-h">Privacy</h2>
+  <div class="body">
+    <p class="intro">It collects nothing and sends nothing anywhere. There is no server, no account and no analytics.</p>
+    <ul class="ticks">
+      <li>It makes no network requests of its own. The only request it ever touches is one your browser was already about to send to X: it holds that request until you press the button, then lets it go unchanged.</li>
+      <li>It stores two settings on your device: on or off, and the language.</li>
+      <li>Its permissions are <code>storage</code>, for those two settings, and access to x.com and twitter.com, because it has to run on those pages.</li>
+    </ul>
+    <p class="fine">Read the <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/PRIVACY.md">privacy policy</a> or the <a href="https://github.com/renlesss/OnDemand-for-X">source code</a>. Everything is under the <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</section>
+
+<section class="section" id="status" aria-labelledby="status-h">
+  <h2 id="status-h">What has been tested</h2>
+  <div class="body">
+    <table class="status">
+      <thead><tr><th scope="col">Where</th><th scope="col">State</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Chromium, on a simulated X page<span class="detail">Holding, releasing, refreshing, switching tabs, failed requests, other extensions, right-to-left, widths from 320 to 1280 px, every language, and the final package under a strict page policy.</span></th><td><span class="state">Tested</span><span>Automated tests run on every change.</span></td></tr>
+        <tr><th scope="row">Lemur on Android, real X</th><td><span class="state">Tested</span><span>Confirmed by the author for the version this one grew from. This version is waiting for the same check.</span></td></tr>
+        <tr><th scope="row">Chrome, Edge and Brave on desktop, real X</th><td><span class="state todo">Not confirmed yet</span></td></tr>
+        <tr><th scope="row">Firefox, real X</th><td><span class="state">Partly tested</span><span>The request is held as intended. Loading the next batch with the button is still to be confirmed.</span></td></tr>
+        <tr><th scope="row">Safari</th><td><span class="state no">Not supported</span></td></tr>
+      </tbody>
+    </table>
+    <p class="fine">X changes its site without warning. The extension is built to step aside instead of breaking the page: if it doesn’t understand what X is doing, requests go through untouched and the small status chip says so. If something stops working, copy the text from the diagnostics box in the settings and <a href="https://github.com/renlesss/OnDemand-for-X/issues/new/choose">open an issue</a>.</p>
+  </div>
+</section>
+
+<section class="section" id="languages" aria-labelledby="languages-h">
+  <h2 id="languages-h">Languages</h2>
+  <div class="body">
+    <ul class="langs">
+      <li lang="ar">العربية</li><li lang="en">English</li><li lang="de">Deutsch</li><li lang="es">Español</li><li lang="fr">Français</li><li lang="id">Bahasa Indonesia</li><li lang="ja">日本語</li><li lang="ko">한국어</li><li lang="pt-BR">Português (Brasil)</li><li lang="ru">Русский</li><li lang="th">ไทย</li><li lang="tr">Türkçe</li><li lang="zh-CN">简体中文</li><li lang="zh-TW">繁體中文</li>
+    </ul>
+    <p><em>Automatic</em> follows the language of X, then your browser’s. English and Arabic are written by the author. The other twelve were drafted with AI and are waiting for native speakers to check them. Corrections are welcome: <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/CONTRIBUTING.md#translations">here is how</a>.</p>
+  </div>
+</section>
+
+<section class="section" id="faq" aria-labelledby="faq-h">
+  <h2 id="faq-h">Questions</h2>
+  <div class="body faq">
+    <details>
+      <summary>Is it on the Chrome Web Store?</summary>
+      <div class="answer"><p>Not at the moment. Publishing there needs a paid developer registration. On Chrome and Brave, install the release package as described above.</p></div>
+    </details>
+    <details>
+      <summary>Will X know I’m using it?</summary>
+      <div class="answer"><p>The extension makes no requests of its own, and X receives the same next-page request it would normally receive, only later, when you press the button. It does not automate anything.</p><p>Any website can, in principle, notice that a script has wrapped its network functions, which many extensions do, and this one makes no attempt to hide. I can’t speak for X’s rules, so use it at your own responsibility.</p></div>
+    </details>
+    <details>
+      <summary>Can I change how many posts come in a batch?</summary>
+      <div class="answer"><p>No. X decides that. The extension controls <em>when</em>, not <em>how many</em>.</p></div>
+    </details>
+    <details>
+      <summary>Does it work with other extensions?</summary>
+      <div class="answer"><p>Extensions that wrap the same network functions work alongside it, and there is a test for that, but not every combination can be tried. If you find a conflict, please report it.</p></div>
+    </details>
+    <details>
+      <summary>Is it free?</summary>
+      <div class="answer"><p>Yes, free and open source under the MIT licence. If you want to support it, there is a <a href="https://ko-fi.com/renless">Ko-fi page</a>. That is entirely optional, and the extension itself has no donation links or prompts.</p></div>
+    </details>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="docs/site/icon.svg" width="30" height="30" alt=""><span>OnDemand for X (Twitter)</span></a>
+    <nav aria-label="Project links">
+      <a href="https://github.com/renlesss/OnDemand-for-X">Source code</a>
+      <a href="https://github.com/renlesss/OnDemand-for-X/releases">Releases</a>
+      <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/PRIVACY.md">Privacy policy</a>
+      <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/renlesss/OnDemand-for-X/issues/new/choose">Report a problem</a>
+      <a href="https://ko-fi.com/renless">Support on Ko-fi</a>
+    </nav>
+    <p>OnDemand for X is an independent project. It is not affiliated with, endorsed by or sponsored by X Corp. “X” and “Twitter” are trademarks of their owners and are used here only to say which site the extension works on.</p>
+    <p>This page loads nothing from other sites: no fonts, scripts, trackers or analytics.</p>
+  </div>
+</footer>
+</body>
+</html>

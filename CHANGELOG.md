@@ -2,6 +2,15 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- A project website in English and Arabic (`index.html` and `ar/`), served by GitHub Pages: a working miniature timeline you can try, the install steps, what has and has not been tested, and a short FAQ. It loads nothing from other sites.
+
+### Changed
+- New icon: three horizontal bars (the feed) and a small hourglass (the next batch waits for you) on a dark tile. The 16, 32 and 48 px versions are drawn pixel by pixel and the corners are transparent. The store logo, the two promotional tiles and the GitHub social preview were redrawn with it.
+- The made-up posts in the screenshots, the animations and the website demo are new and English only (no real accounts or posts). Those images were regenerated.
+
 ## [0.9.1] — 2026-11-07
 
 First public beta. Changes made after an independent review of 0.9.0 (the review build, never published). Eight new automated tests cover the safety items.

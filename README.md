@@ -40,14 +40,14 @@ The small spinner X shows under the last post is normal: X is waiting for the an
 
 ## Install
 
-> **Store links are added here when the listings are approved.** Until then use a release package.
+> **Firefox:** [install it from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/) (still a beta: see the status table below). **Chrome, Edge and Brave:** use a release package for now. The Edge Add-ons listing is waiting for review; its link will be added here when it is approved.
 
 1. Download the package for your browser from the [latest release](../../releases/latest):
    - `ondemand-for-x-<version>-chromium.zip` — Chrome, Edge, Brave and other Chromium browsers, **Lemur Browser (Android)**
-   - `ondemand-for-x-<version>-firefox.zip` — Firefox 128+ (desktop and Android)
+   - `ondemand-for-x-<version>-firefox.zip` — Firefox 128+ (desktop and Android). Most people should use the Firefox Add-ons listing above instead.
 2. **Chrome / Edge / Brave (desktop):** unzip it into a folder you keep, open `chrome://extensions` (Edge: `edge://extensions`), switch on **Developer mode**, press **Load unpacked** and choose the folder.
 3. **Lemur Browser (Android):** open the menu → **Extensions** and look for the option to add an extension from a local file, then pick the downloaded package. The wording differs between Lemur versions and we have not checked them all (tell us in an issue if yours is different). Make sure the extension is switched on afterwards.
-4. **Firefox:** unsigned packages can only be loaded temporarily (`about:debugging` → *This Firefox* → *Load Temporary Add-on*); for a permanent install use the Firefox Add-ons listing when it is published.
+4. **Firefox:** install it from the [Firefox Add-ons listing](https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/). The zip in the release is unsigned and can only be loaded temporarily (`about:debugging` → *This Firefox* → *Load Temporary Add-on*), which is handy for testing.
 5. Open `x.com/home` and refresh. A small chip with a slider icon appears at the bottom-left of the feed and says **active**.
 
 Every release lists the SHA-256 of its files in `SHA256SUMS.txt`.
@@ -71,7 +71,7 @@ The slider icon opens the settings: on/off, language, and a **Diagnostics** box 
 | Chromium (desktop) against a simulated X page: parking, release, refresh, tab switching, failed requests, other extensions wrapping the same APIs, RTL, 320–1280 px layouts, every language, the packaged build under a strict page policy | ✅ automated tests ([`test/`](test/)) run on every change |
 | Lemur Browser (Android), real X | ✅ the version this one grew out of was confirmed on a real phone; **0.9.1 is waiting for the same confirmation** |
 | Chrome / Edge / Brave desktop, real X | ⏳ not confirmed yet |
-| Firefox desktop / Android | ⏳ the package follows Mozilla's rules and shares all the logic, but **has not been run in Firefox yet** |
+| Firefox, real X | ✅ partly: the request is held as intended. **Loading the next batch with the button is still to be confirmed.** |
 | Safari | ❌ not supported |
 
 X changes its website without notice. The extension is built to **step aside rather than break the page**: if it cannot recognise what X is doing, requests pass through untouched and the chip says so. If something stops working, copy the Diagnostics text and [open an issue](../../issues/new/choose).
