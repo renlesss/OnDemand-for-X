@@ -17,7 +17,12 @@ const CODE = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const LIMITS = [
   [/^st_/, 30],            // the status chip on a phone
   [/^(more|fetching)$/, 34], // the big button
-  [/^(gateTitle|copy|copied|close|diagRefresh|langAuto|language|settings)$/, 34],
+  [/^(gateTitle|copy|copied|close|diagRefresh|langAuto|language|settings|theme)$/, 34],
+  [/^theme_/, 20],         // a theme's name under its preview in the settings sheet
+  [/^(thCustomize|thImport|thExport|edSave|edSaveCopy|edCancel|edDelete|codePick|codeAdd|codeSave)$/, 26],   // the small buttons of the theme editor
+  [/^edDeleteSure$/, 34],
+  [/^(edName|edMode|edRead|edCorners|edShadow|edPattern|edScene|edMotion)$/, 22],                            // the labels of its fields
+  [/^(o|c|r|s|p|sc|m)_/, 22],                                                                               // the names of its options and colours
   [/./, 160],
 ];
 const limitFor = (key) => LIMITS.find(([re]) => re.test(key))[1];

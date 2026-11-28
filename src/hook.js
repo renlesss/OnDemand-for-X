@@ -35,7 +35,7 @@
   if (window.__xodHook) return;
   try { Object.defineProperty(window, '__xodHook', { value: true }); } catch (e) { window.__xodHook = true; }
 
-  const VERSION = '0.9.1';
+  const VERSION = '0.9.8';
   // how this file reached the page: as a <script> tag (then it is the running script) or as a manifest content script
   const VIA = (() => {
     try { return document.currentScript && document.currentScript.src ? 'script tag' : 'manifest'; } catch (e) { return 'manifest'; }

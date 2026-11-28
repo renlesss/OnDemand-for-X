@@ -45,6 +45,9 @@ const SRC = process.env.XOD_SRC || path.join(ROOT, 'src');
 const CHROME = findChrome();
 const CSS = fs.readFileSync(path.join(SRC, 'content.css'), 'utf8');
 const JS = fs.readFileSync(path.join(SRC, 'content.js'), 'utf8');
+const THEMES_JS = fs.readFileSync(path.join(SRC, 'themes.js'), 'utf8');      // loaded before content.js, like the manifest does
+const SCENES_JS = fs.readFileSync(path.join(SRC, 'scenes.js'), 'utf8');
+const THEMES = require(path.join(SRC, 'themes.js'));                        // the same file, run in Node (no DOM needed)
 const HOOK = fs.readFileSync(path.join(SRC, 'hook.js'), 'utf8');
 const I18N = require('../tools/lib/i18n.js');
 const LOCALES = I18N.loadLocales(process.env.XOD_LOCALES || path.join(ROOT, 'locales'));
@@ -81,6 +84,24 @@ async function test(name, fn) {
     console.log(`FAIL  ${name}\n      ${e.message}`);
   }
 }
+
+/* ───────────────────────────── helpers for the theme tests ───────────────────────────── */
+
+// "#rrggbb" -> "rgb(r, g, b)", the way the browser reports computed colours
+const hexRgb = (hex) => { const c = THEMES.parseColor(hex); return `rgb(${c[0]}, ${c[1]}, ${c[2]})`; };
+const THEME_IDS = THEMES.ids();
+const SCENE_OF = { sand: 'buddy', neon: 'burst', hourglass: 'hourglass' };           // the built-in themes that carry a scene
+const PATTERN_OF = { calm: 'dots', midnight: 'stars', sand: 'waves', neon: 'grid', paper: 'grid' };
+
+// records every element.animate() call of the page (the entrance of the panel is one)
+const spyAnimate = (page) => page.evaluate(() => {
+  window.__anims = [];
+  const orig = Element.prototype.animate;
+  Element.prototype.animate = function (kf, opt) {
+    window.__anims.push({ id: this.id, kf: JSON.parse(JSON.stringify(kf)), dur: opt && opt.duration });
+    return orig.apply(this, arguments);
+  };
+});
 
 /* ───────────────────────────── the fake X server ───────────────────────────── */
 
@@ -190,6 +211,8 @@ const foreignWrap = (who) => {
  *      hookLate     the hook is installed after X already made its first request
  *      lateContent  the content script is installed after the page finished loading
  *      noWait       do not wait for the first page
+ *      noThemes     the theme files (themes.js, scenes.js) are missing     noScenes   only scenes.js is missing
+ *      slowStorage  { ms, value }: the extension storage answers after ms milliseconds (the page-world hook is already up by then)
  */
 async function openHome(browser, opt = {}) {
   const ctx = await browser.newContext({
@@ -211,10 +234,34 @@ async function openHome(browser, opt = {}) {
     await ctx.addInitScript(() => { window.chrome = window.chrome || {}; window.chrome.runtime = { id: 'test-extension-id' }; });
     await ctx.addInitScript({ content: HOOK });
   } else if (!opt.control && !opt.noHook && !opt.hookLate) await ctx.addInitScript({ content: HOOK });     // like document_start in the page's own world
+  if (opt.slowStorage) {
+    // an extension storage that answers late; added after the hook has looked for the extension APIs (it would stand down)
+    await ctx.addInitScript((o) => {
+      window.chrome = window.chrome || {};
+      window.chrome.runtime = { id: 'test-extension-id' };
+      window.chrome.storage = {
+        // get() takes one key or a list of keys, like the real one: the settings come from o.value, the person's own themes from o.themes
+        local: {
+          get(keys, cb) {
+            const res = {};
+            for (const k of [].concat(keys)) {
+              if (k === 'xod-settings') res[k] = o.value;
+              else if (k === 'xod-themes' && o.themes !== undefined) res[k] = o.themes;
+            }
+            setTimeout(() => cb(res), o.ms);
+          },
+          set() { /* not needed */ },
+        },
+        onChanged: { addListener() { /* not needed */ } },
+      };
+    }, opt.slowStorage);
+  }
   if (opt.foreign) await ctx.addInitScript(foreignWrap, 'outer');
   if (!opt.control && !opt.noUi && !opt.lateContent) {
     await ctx.addInitScript(cssInit, CSS);
     await ctx.addInitScript({ content: I18N_JS });
+    if (!opt.noThemes) await ctx.addInitScript({ content: THEMES_JS });
+    if (!opt.noThemes && !opt.noScenes) await ctx.addInitScript({ content: SCENES_JS });
     await ctx.addInitScript({ content: JS });
   }
   await routeMock(ctx, server);
@@ -229,6 +276,8 @@ async function attach(page, opt = {}) {
   if (opt.lateContent && !opt.control) {
     await page.addStyleTag({ content: CSS });
     await page.addScriptTag({ content: I18N_JS });
+    await page.addScriptTag({ content: THEMES_JS });
+    await page.addScriptTag({ content: SCENES_JS });
     await page.addScriptTag({ content: JS });
   }
   if (!opt.noWait) await page.waitForFunction(() => window.__mock && window.__mock.info().items > 0, null, { timeout: 8000 });
@@ -332,9 +381,12 @@ async function main() {
     // every text the script asks for (tx.something, T().something, st_<state>) must exist in the reference language
     const used = new Set();
     for (const m of JS.matchAll(/\b(?:tx|T\(\))\.([A-Za-z_]+)/g)) used.add(m[1]);
-    for (const m of JS.matchAll(/T\(\)\[`([a-z]+_)\$\{[a-z]+\}`\]/g)) {
-      for (const k of Object.keys(LOCALES.en)) if (k.startsWith(m[1])) used.add(k);
+    // texts asked for by a prefix: T()[`st_${state}`], tx[`c_${key}`], and names('o_') in the editor's field table
+    const prefixes = [...JS.matchAll(/\b(?:T\(\)|tx)\[`([a-z]+_)\$\{[^`]*\}`\]/g), ...JS.matchAll(/\bnames\('([a-z]+_)'\)/g)].map((m) => m[1]);
+    for (const pre of prefixes) {
+      for (const k of Object.keys(LOCALES.en)) if (k.startsWith(pre)) used.add(k);
     }
+    for (const m of JS.matchAll(/\blabel: '([A-Za-z_]+)'/g)) used.add(m[1]);      // the editor's field table: { key: 'mode', label: 'edMode', ... }
     used.delete('dir');                                          // meta: comes from "_dir"
     const missing = [...used].filter((k) => !(k in LOCALES.en));
     eq(missing, [], 'texts the script uses but locales/en.json does not have');
@@ -1453,6 +1505,1682 @@ async function main() {
     } finally { await ctx.close(); }
   });
 
+  /* ───────── themes: the rules (no browser needed) ───────── */
+
+  await test('themes: the built-in themes obey their own rules (strict check, easy to read) and every one has a name in every language', async () => {
+    eq(THEMES.rejected, [], 'built-in themes that failed their own check');
+    eq(THEMES.ids(), ['default', 'calm', 'midnight', 'sand', 'neon', 'paper', 'hourglass'], 'the built-in themes');
+    for (const t of THEMES.list()) {
+      const raw = JSON.parse(JSON.stringify(t));
+      delete raw.builtin;
+      const r = THEMES.validate(raw, { strict: true });
+      assert(r.ok, `${t.id}: ${r.errors.join('; ')}`);
+      if (t.id !== 'default') eq(r.warnings, [], `${t.id}: a theme we ship has to be easy to read (no warnings)`);
+      assert(Object.isFrozen(t) && Object.isFrozen(t.name), `${t.id}: a built-in theme must be frozen`);
+      for (const code of Object.keys(LOCALES)) assert(typeof LOCALES[code][`theme_${t.id}`] === 'string', `${code}: no name for the theme "${t.id}"`);
+    }
+    for (const code of Object.keys(LOCALES)) {
+      for (const k of Object.keys(LOCALES[code])) if (/^theme_/.test(k)) assert(THEME_IDS.includes(k.slice(6)), `${code}: "${k}" names a theme that does not exist`);
+    }
+    for (const bad of ['__proto__', 'constructor', 'toString', 'nope', '', undefined, null, 5]) assert(THEMES.get(bad) === null, `get(${String(bad)}) must find nothing`);
+  });
+
+  await test('themes: a pasted theme is checked — bad colours, unknown names, markup, unreadable text and out-of-range values are refused, and nothing extra gets through', async () => {
+    const sample = () => ({
+      format: 1, id: 'my-theme', name: 'My theme', author: 'Someone', license: 'MIT', mode: 'auto',
+      light: { bg: '#ffffff', fg: '#111111', muted: '#555555', border: '#cccccc', soft: '#eeeeee', accent: '#0a5fd0', accentFg: '#ffffff' },
+      dark: { bg: '#101010', fg: '#f5f5f5', muted: '#a0a0a0', border: '#333333', soft: '#1c1c1c', accent: '#6cb0ff', accentFg: '#001428' },
+      radius: 'round', shadow: 'glow',
+      pattern: { type: 'dots', color: 'muted', opacity: 0.1, scale: 1 },
+      scene: { type: 'burst', color: 'accent', speed: 1 },
+      motion: { enter: 'pop' },
+    });
+    const fine = THEMES.validate(sample(), { strict: true });
+    assert(fine.ok, `the sample theme should be fine: ${fine.errors.join('; ')}`);
+    eq(fine.warnings, [], 'warnings for the sample theme');
+
+    const refused = (edit, part, why) => {
+      const raw = sample();
+      edit(raw);
+      const strict = THEMES.validate(raw, { strict: true });
+      assert(!strict.ok && strict.theme === null, `${why}: should be refused`);
+      assert(strict.errors.some((e) => e.includes(part)), `${why}: an error should mention "${part}", got ${JSON.stringify(strict.errors)}`);
+      assert(!THEMES.validate(raw).ok, `${why}: should be refused in the normal mode too`);
+    };
+    const cases = [
+      [(t) => { t.format = 2; }, 'format', 'format 2'],
+      [(t) => { delete t.format; }, 'format', 'no format'],
+      [(t) => { t.id = 'My Theme'; }, 'id', 'an id with capitals and a space'],
+      [(t) => { t.id = 'a'.repeat(33); }, 'id', 'an id of 33 characters'],
+      [(t) => { t.id = '-x'; }, 'id', 'an id that starts with a dash'],
+      [(t) => { t.id = ''; }, 'id', 'an empty id'],
+      [(t) => { t.id = '../x'; }, 'id', 'an id that looks like a path'],
+      [(t) => { t.id = 'é'; }, 'id', 'an id with a non-ASCII letter'],
+      [(t) => { delete t.id; }, 'id', 'no id'],
+      [(t) => { t.name = '<b>x</b>'; }, 'name', 'markup in the name'],
+      [(t) => { t.name = ''; }, 'name', 'an empty name'],
+      [(t) => { t.name = '   '; }, 'name', 'a blank name'],
+      [(t) => { t.name = 'x'.repeat(29); }, 'name', 'a name of 29 characters'],
+      [(t) => { t.name = 'a\u0000b'; }, 'name', 'a control character in the name'],
+      [(t) => { t.name = 'Cal\u202em'; }, 'name', 'a text-reversing character in the name'],
+      [(t) => { t.name = 'Cal\u200bm'; }, 'name', 'a zero-width space in the name'],
+      [(t) => { t.name = 5; }, 'name', 'a number as the name'],
+      [(t) => { t.name = {}; }, 'name', 'an empty name object'],
+      [(t) => { t.name = { 'e n': 'x' }; }, 'name', 'a bad language code in the name'],
+      [(t) => { t.name = { en: '<x>' }; }, 'name', 'markup in a translated name'],
+      [(t) => { t.name = Object.fromEntries('abcdefghijklmnopqrstuvwxyz'.split('').flatMap((a) => ['a', 'b'].map((b) => [a + b, 'x'])).slice(0, 41)); }, 'name', '41 translated names'],
+      [(t) => { t.author = 'x'.repeat(41); }, 'author', 'an author of 41 characters'],
+      [(t) => { t.author = '<a href=x>'; }, 'author', 'markup in the author'],
+      [(t) => { t.license = 'MIT\nGPL'; }, 'license', 'a line break in the licence'],
+      [(t) => { t.mode = 'sepia'; }, 'mode', 'an unknown mode'],
+      [(t) => { delete t.mode; }, 'mode', 'no mode'],
+      [(t) => { delete t.dark; }, 'dark', 'a theme that follows X but has no dark colours'],
+      [(t) => { delete t.light; }, 'light', 'a theme that follows X but has no light colours'],
+      [(t) => { t.mode = 'light'; delete t.light; }, 'light', 'a light theme without light colours'],
+      [(t) => { t.mode = 'light'; t.dark.bg = 'nope'; }, 'dark.bg', 'a light theme with a broken dark palette (never dropped silently)'],
+      [(t) => { t.light = 'white'; }, 'light', 'colours that are not an object'],
+      [(t) => { delete t.light.accent; }, 'light.accent', 'a missing colour'],
+      [(t) => { t.pattern.type = 'confetti'; }, 'pattern.type', 'an unknown pattern'],
+      [(t) => { delete t.pattern.type; }, 'pattern.type', 'a pattern without a type'],
+      [(t) => { t.pattern.opacity = 0.9; }, 'pattern.opacity', 'a pattern that is almost solid'],
+      [(t) => { t.pattern.opacity = 0.01; }, 'pattern.opacity', 'a pattern that is invisible'],
+      [(t) => { t.pattern.opacity = '0.1'; }, 'pattern.opacity', 'an opacity written as text'],
+      [(t) => { t.pattern.opacity = NaN; }, 'pattern.opacity', 'an opacity that is not a number'],
+      [(t) => { t.pattern.scale = 0; }, 'pattern.scale', 'a pattern scale of 0'],
+      [(t) => { t.pattern.scale = 4; }, 'pattern.scale', 'a pattern scale of 4'],
+      [(t) => { t.pattern.color = 'url(x)'; }, 'pattern.color', 'a pattern colour that is a URL'],
+      [(t) => { t.pattern.color = 'red'; }, 'pattern.color', 'a pattern colour by name'],
+      [(t) => { t.pattern = 'dots'; }, 'pattern', 'a pattern that is not an object'],
+      [(t) => { t.scene.type = 'rocket'; }, 'scene.type', 'an unknown scene'],
+      [(t) => { t.scene.speed = 5; }, 'scene.speed', 'a scene speed of 5'],
+      [(t) => { t.scene.speed = 0; }, 'scene.speed', 'a scene speed of 0'],
+      [(t) => { t.scene.color = 'javascript:alert(1)'; }, 'scene.color', 'a scene colour that is a script'],
+      [(t) => { t.motion.enter = 'spin'; }, 'motion.enter', 'an unknown entrance'],
+      [(t) => { t.motion = 'pop'; }, 'motion', 'a motion that is not an object'],
+      [(t) => { t.radius = 'circle'; }, 'radius', 'an unknown corner shape'],
+      [(t) => { t.shadow = '0 0 9px red'; }, 'shadow', 'a shadow written as CSS'],
+      // readability
+      [(t) => { t.light.fg = '#bbbbbb'; }, 'the text on the background', 'light text on white'],
+      [(t) => { t.dark.fg = '#202020'; }, 'the text on the background', 'dark text on black'],
+      [(t) => { t.light.muted = '#e0e0e0'; }, 'the secondary text', 'secondary text that nearly disappears'],
+      [(t) => { t.light.accent = '#1d9bf0'; t.light.accentFg = '#1d9bf0'; }, 'the label of the main button', 'a button label in the colour of the button'],
+      [(t) => { t.light.accent = '#fefefe'; t.light.accentFg = '#000000'; }, 'the main button against the background', 'a button that vanishes into the background'],
+      [(t) => { t.light.soft = '#222222'; }, 'the settings icon', 'a settings icon that vanishes into its button'],
+      [(t) => { t.pattern = { type: 'stripes', color: 'fg', opacity: 0.3, scale: 1 }; t.light.fg = '#767676'; }, 'the text on the pattern', 'text that stops being readable on the pattern'],
+    ];
+    for (const bad of ['red', '#12', '#12345', '#1234567', '#gggggg', 'rgb(0,0,0)', 'hsl(0 0% 0%)', 'url(https://example.com/a.png)', '#fff;position:fixed', 'var(--xod-bg)', 'expression(1)', '', 5, null, true, {}, ['#fff']]) {
+      cases.push([(t) => { t.light.bg = bad; }, 'light.bg', `the colour ${JSON.stringify(bad)}`]);
+    }
+    // characters that draw nothing or turn text around: refused in every place a text can be written (the review found that the
+    // first list missed the direction marks, the C1 controls, the line separators, the soft hyphen and the blank fillers)
+    for (const [ch, what] of [['\u200e', 'a left-to-right mark'], ['\u200f', 'a right-to-left mark'], ['\u061c', 'an Arabic letter mark'], ['\u0085', 'a C1 control'],
+      ['\u009f', 'another C1 control'], ['\u2028', 'a line separator'], ['\u2029', 'a paragraph separator'], ['\u00ad', 'a soft hyphen'], ['\u2063', 'an invisible separator'],
+      ['\u180e', 'a Mongolian vowel separator'], ['\u3164', 'a Hangul filler'], ['\uffa0', 'a half-width Hangul filler'], ['\u2800', 'a Braille blank'],
+      ['\u{e0041}', 'a tag character'], ['\ud800', 'half of a surrogate pair'], ['\u2066', 'an isolate'], ['\u202e', 'an override'], ['\ufeff', 'a byte order mark'],
+      ['\u2060', 'a word joiner'], ['\u206a', 'a deprecated format character']]) {
+      cases.push([(t) => { t.name = `Ca${ch}lm`; }, 'name', `${what} in the name`]);
+      cases.push([(t) => { t.name = { en: `Ca${ch}lm` }; }, 'name', `${what} in a translated name`]);
+      cases.push([(t) => { t.author = `So${ch}me`; }, 'author', `${what} in the author`]);
+      cases.push([(t) => { t.license = `M${ch}IT`; }, 'license', `${what} in the licence`]);
+    }
+    for (const [edit, part, why] of cases) refused(edit, part, why);
+
+    for (const v of [null, undefined, [], 'theme', 5, true]) {
+      const r = THEMES.validate(v);
+      assert(!r.ok && r.theme === null && r.errors.length, `${JSON.stringify(v)} is not a theme`);
+    }
+
+    // names in every script are fine; only the two joiners that some scripts and emoji need are allowed among the invisible characters
+    for (const fine of ['\u{1F3F3}\u{FE0F}\u200d\u{1F308} Pride', 'می\u200cخواهم', 'هادئ', 'สงบ', '静か', '고요', 'Café été', 'a b']) {
+      const t = sample();
+      t.name = fine;
+      t.author = fine;
+      const r = THEMES.validate(t, { strict: true });
+      assert(r.ok, `the name ${JSON.stringify(fine)} should be fine: ${r.errors.join('; ')}`);
+    }
+
+    // the input is copied once before anything is checked: a getter that answers differently the second time cannot make the
+    // checked value differ from the stored one, and input that throws, or is too deep or too big, is refused instead of throwing
+    let reads = 0;
+    const live = sample();
+    Object.defineProperty(live, 'id', { enumerable: true, get() { return reads++ < 2 ? 'ok-id' : '<img src=x onerror=alert(1)>'; } });
+    const liveResult = THEMES.validate(live);
+    assert(liveResult.ok && liveResult.theme.id === 'ok-id' && reads === 1, `a getter is read once and what is stored is what was checked: ${JSON.stringify([liveResult.ok, liveResult.theme && liveResult.theme.id, reads])}`);
+    const boom = sample();
+    Object.defineProperty(boom, 'name', { enumerable: true, get() { throw new Error('boom'); } });
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    for (const hostile of [boom, new Proxy({}, { ownKeys() { throw new Error('boom'); } }), revoked.proxy, new Proxy(sample(), { get() { throw new Error('boom'); } })]) {
+      let r;
+      try { r = THEMES.validate(hostile); } catch (e) { assert(false, `validate() must refuse unreadable input, not throw: ${e.message}`); }
+      assert(!r.ok && r.theme === null && r.errors.length, 'unreadable input is refused');
+    }
+    const deep = {};
+    for (let i = 0, cur = deep; i < 50000; i++) { cur.a = {}; cur = cur.a; }
+    const wide = sample();
+    wide.name = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`k${i}`, 'x']));
+    const long = Object.assign(sample(), { extra: Array.from({ length: 5000 }, () => 1) });
+    for (const big of [deep, wide, long]) assert(!THEMES.validate(big).ok, 'input that is too deep or too big is refused');
+
+    // unknown fields: named in strict mode (the gallery), left out in the normal mode (the extension)
+    const extra = sample();
+    Object.assign(extra, { onload: 'alert(1)', script: 'x' });
+    extra.pattern.href = 'https://example.com/pattern';
+    extra.light.sparkle = '#ffffff';
+    extra.scene.script = 'x';
+    extra.motion.url = 'x';
+    const named = THEMES.validate(extra, { strict: true });
+    assert(!named.ok, 'unknown fields are refused in strict mode');
+    for (const f of ['onload', 'script', 'pattern.href', 'light.sparkle', 'scene.script', 'motion.url']) assert(named.errors.some((e) => e.startsWith(f)), `strict mode should name "${f}": ${JSON.stringify(named.errors)}`);
+    const lenient = THEMES.validate(extra);
+    assert(lenient.ok, `the normal mode only ignores unknown fields: ${lenient.errors.join('; ')}`);
+    const dump = JSON.stringify(lenient.theme);
+    for (const w of ['onload', 'alert', 'href', 'example.com', 'sparkle', 'script', '"url"']) assert(!dump.includes(w), `"${w}" got through into the theme: ${dump}`);
+
+    // keys that try to reach the prototype
+    const sneaky = JSON.parse(JSON.stringify(sample()).replace('{', '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted2":"yes"}},'));
+    const viaProto = THEMES.validate(sneaky);
+    assert(viaProto.ok, `${viaProto.errors.join('; ')}`);
+    assert(({}).polluted === undefined && ({}).polluted2 === undefined && viaProto.theme.polluted === undefined, 'a pasted theme polluted the prototype');
+    eq(Object.keys(viaProto.theme).sort(), ['author', 'dark', 'format', 'id', 'license', 'light', 'mode', 'motion', 'name', 'pattern', 'radius', 'scene', 'shadow'], 'the fields of a validated theme');
+    assert(!THEMES.validate(sneaky, { strict: true }).ok, 'strict mode names the odd keys');
+
+    // the result is a frozen copy, with colours written one way
+    const src = sample();
+    src.light.bg = '#FFF';
+    src.light.fg = '#0A0A0A';
+    src.name = '  My theme  ';
+    const res = THEMES.validate(src);
+    assert(res.ok, res.errors.join('; '));
+    src.light.bg = '#000000';
+    src.name = 'changed';
+    eq([res.theme.light.bg, res.theme.light.fg, res.theme.name], ['#ffffff', '#0a0a0a', 'My theme'], 'a copy, colours normalised, name trimmed');
+    for (const part of [res.theme, res.theme.light, res.theme.dark, res.theme.pattern, res.theme.scene, res.theme.motion]) assert(Object.isFrozen(part), 'the result must be frozen');
+
+    // optional parts and modes
+    const lightOnly = sample(); lightOnly.mode = 'light'; delete lightOnly.dark;
+    const darkOnly = sample(); darkOnly.mode = 'dark'; delete darkOnly.light;
+    assert(THEMES.validate(lightOnly, { strict: true }).ok && THEMES.validate(darkOnly, { strict: true }).ok, 'a light-only and a dark-only theme are fine');
+    const minimal = THEMES.validate({ format: 1, id: 'min', name: 'Min', mode: 'light', light: sample().light });
+    assert(minimal.ok, `a minimal theme: ${minimal.errors.join('; ')}`);
+    eq([minimal.theme.radius, minimal.theme.shadow, minimal.theme.motion, 'pattern' in minimal.theme, 'scene' in minimal.theme], ['soft', 'soft', { enter: 'none' }, false, false], 'what a minimal theme gets');
+    const named2 = sample();
+    named2.name = { en: 'My theme', ar: 'ثيمي', 'zh-CN': '我的主题', 'pt-BR': 'Meu tema' };
+    named2.pattern.color = 'border';
+    named2.scene.color = '#FF00AA';
+    const multi = THEMES.validate(named2, { strict: true });
+    assert(multi.ok, `names in several languages: ${multi.errors.join('; ')}`);
+    eq([multi.theme.pattern.color, multi.theme.scene.color], ['border', '#ff00aa'], 'colour names and hex colours are both kept');
+  });
+
+  await test('themes: colour maths, what gets painted, entrance frames, names — and the default theme IS the look in content.css', async () => {
+    eq([THEMES.contrast('#000000', '#ffffff').toFixed(2), THEMES.contrast('#fff', '#ffffff').toFixed(2), THEMES.contrast('#767676', '#ffffff').toFixed(2), THEMES.contrast('nope', '#fff')], ['21.00', '1.00', '4.54', 0], 'contrast');
+    eq(THEMES.contrast('#123456', '#fedcba'), THEMES.contrast('#fedcba', '#123456'), 'contrast does not depend on the order');
+    eq([THEMES.parseColor('#FFF'), THEMES.parseColor(' #0f1419 '), THEMES.parseColor('#ffff'), THEMES.parseColor('fff'), THEMES.parseColor(5)], [[255, 255, 255], [15, 20, 25], null, null, null], 'parseColor');
+
+    // the button's hover colour never makes its label harder to read, and the red of the chip's warning stays readable on every background
+    for (const t of THEMES.list()) {
+      for (const p of [t.light, t.dark]) {
+        if (!p) continue;
+        const hv = THEMES.hoverOf(p.accent, p.accentFg);
+        assert(THEMES.contrast(hv, p.accentFg) >= THEMES.contrast(p.accent, p.accentFg) - 0.01, `${t.id}: the hover colour ${hv} makes the label harder to read`);
+        if (t.id !== 'default') assert(THEMES.contrast(THEMES.warnOn(p.bg), p.bg) >= 4.5, `${t.id}: the warning red on ${p.bg} is hard to read`);
+      }
+    }
+    // the review's example: a black button with a mid-grey label passes the check (3.44) and the old rule made its hover colour worse (2.85)
+    eq([THEMES.hoverOf('#000000', '#626262'), THEMES.validate({ format: 1, id: 'dim-label', name: 'Dim label', mode: 'light', light: { bg: '#ffffff', fg: '#111111', muted: '#555555', border: '#cccccc', soft: '#eeeeee', accent: '#000000', accentFg: '#626262' } }).ok], ['#000000', true], 'a black button with a grey label keeps its label readable on hover');
+    // …and for any colours at all (seeded, so a failure repeats): the hover never lowers the label's contrast, the warning red always reaches 4.5
+    let seed = 20261123;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const rhex = () => `#${[0, 1, 2].map(() => Math.floor(rnd() * 256).toString(16).padStart(2, '0')).join('')}`;
+    for (let i = 0; i < 3000; i++) {
+      const a = rhex();
+      const f = rhex();
+      const hv = THEMES.hoverOf(a, f);
+      assert(THEMES.contrast(hv, f) >= THEMES.contrast(a, f) - 0.02, `the hover colour ${hv} of ${a} lowers the contrast with the label ${f}`);
+      const bg = rhex();
+      const w = THEMES.warnOn(bg);
+      assert(/^#[0-9a-f]{6}$/.test(w) && THEMES.contrast(w, bg) >= 4.5, `the warning red ${w} on ${bg}: ${THEMES.contrast(w, bg)}`);
+    }
+    assert(/var\(--xod-warn,\s*#f4212e\)/.test(CSS), 'the default look keeps the old warning red as the fallback in content.css');
+    eq([THEMES.warnOn('#ffffff'), THEMES.warnOn('#000000')], ['#e81f2c', '#f4212e'], 'the red keeps its hue: a little darker on white, untouched on black');
+
+    // the default theme sets nothing; every other theme sets only known properties, with plain values
+    for (const x of [false, true]) {
+      const r = THEMES.resolve(THEMES.get('default'), x);
+      eq([r.isDefault, r.vars, r.pattern, r.scene, r.enter, r.dark], [true, {}, null, null, 'none', x], `the default theme, X dark = ${x}`);
+    }
+    const SAFE = /^[#0-9a-zA-Z%.,()\s-]+$/;
+    const ALWAYS = ['--xod-bg', '--xod-fg', '--xod-muted', '--xod-border', '--xod-soft', '--xod-accent', '--xod-accent-hover', '--xod-accent-fg', '--xod-warn', '--xod-shadow', '--xod-r-panel', '--xod-r-btn', '--xod-r-chip', '--xod-r-knob', '--xod-r-field'];
+    for (const t of THEMES.list().filter((x) => x.id !== 'default')) {
+      for (const x of [false, true]) {
+        const r = THEMES.resolve(t, x);
+        for (const [k, v] of Object.entries(r.vars)) {
+          assert(THEMES.VAR_NAMES.includes(k), `${t.id}: unexpected property ${k}`);
+          assert(typeof v === 'string' && SAFE.test(v) && !/url\(|expression|;|\{|\}|<|>|\\|["']/i.test(v), `${t.id}: unsafe value for ${k}: ${v}`);
+        }
+        for (const k of ALWAYS) assert(r.vars[k], `${t.id}: ${k} is not set`);
+        eq('--xod-speed' in r.vars, !!t.scene, `${t.id}: the speed is set exactly when there is a scene`);
+      }
+    }
+
+    // which colours: a theme that follows X takes X's shade, the others keep theirs
+    const darkOf = (id, x) => THEMES.paletteOf(THEMES.get(id), x).dark;
+    eq([darkOf('calm', false), darkOf('calm', true), darkOf('midnight', false), darkOf('midnight', true), darkOf('paper', false), darkOf('paper', true)], [false, true, true, true, false, false], 'light / dark by mode');
+    eq(THEMES.paletteOf(THEMES.get('paper'), true).colors, THEMES.get('paper').light, 'a light theme keeps its colours in a dark X');
+
+    // the entrance of the panel keeps it centred in every frame and ends at rest
+    eq([THEMES.enterFrames('none'), THEMES.enterFrames('spin'), THEMES.enterFrames('__proto__'), THEMES.enterFrames(undefined)], [[], [], [], []], 'no frames for none or unknown names');
+    for (const k of ['rise', 'pop', 'drop']) {
+      const fr = THEMES.enterFrames(k);
+      assert(fr.length >= 2, `${k}: frames`);
+      for (const f of fr) assert(/^translateX\(-50%\)/.test(f.transform), `${k}: every frame must keep the panel centred: ${f.transform}`);
+      assert(fr[0].opacity === 0 && fr[fr.length - 1].opacity === 1, `${k}: from invisible to visible`);
+      assert(/^translateX\(-50%\) (translateY\(0\)|scale\(1\))$/.test(fr[fr.length - 1].transform), `${k}: ends at rest`);
+    }
+    eq(THEMES.enterFrames('fade'), [{ opacity: 0 }, { opacity: 1 }], 'fade');
+    const copy = THEMES.enterFrames('rise');
+    copy[0].opacity = 5;
+    eq(THEMES.enterFrames('rise')[0].opacity, 0, 'the frames are copies');
+    eq(THEMES.ENTERS.filter((k) => k !== 'none' && !THEMES.enterFrames(k).length), [], 'every entrance has frames');
+
+    // names
+    const nm = { name: { en: 'Calm', ar: 'هادئ', 'pt-BR': 'Calmo' } };
+    eq(['ar', 'ar-SA', 'pt-BR', 'pt', 'fr', undefined, '__proto__'].map((l) => THEMES.nameOf(nm, l)), ['هادئ', 'هادئ', 'Calmo', 'Calm', 'Calm', 'Calm', 'Calm'], 'name by language');
+    eq([THEMES.nameOf({ name: 'Plain' }, 'ar'), THEMES.nameOf({ name: { fr: 'Calme' } }, 'de')], ['Plain', 'Calme'], 'a plain name; any name when there is no English one');
+
+    // the default theme IS the look in content.css (and so are the corner shapes, the shadow and the hover colour)
+    const block = (selector) => {
+      const m = new RegExp(`${selector}\\s*\\{([^}]*)\\}`).exec(CSS);
+      assert(m, `content.css has no block for ${selector}`);
+      return Object.fromEntries([...m[1].matchAll(/(--xod-[a-z-]+)\s*:\s*([^;]+);/g)].map((x) => [x[1], x[2].trim()]));
+    };
+    const cssLight = block('#xod-root');
+    const cssDark = { ...cssLight, ...block('#xod-root\\.xod-dark') };
+    const KEY = { bg: '--xod-bg', fg: '--xod-fg', muted: '--xod-muted', border: '--xod-border', soft: '--xod-soft', accent: '--xod-accent', accentFg: '--xod-accent-fg' };
+    const def = THEMES.get('default');
+    for (const [mode, css] of [['light', cssLight], ['dark', cssDark]]) {
+      for (const k of THEMES.COLOR_KEYS) eq(def[mode][k], css[KEY[k]], `the default theme's ${mode} ${k} against content.css`);
+    }
+    eq(THEMES.hoverOf(def.light.accent, def.light.accentFg), cssLight['--xod-accent-hover'], 'the hover colour against content.css');
+    const soft = THEMES.resolve(THEMES.get('hourglass'), false).vars;              // "soft" corners and "soft" shadow, as the default look
+    eq(THEMES.resolve(THEMES.get('hourglass'), true).vars['--xod-shadow'], cssDark['--xod-shadow'], 'the soft shadow in a dark X against content.css');
+    eq(soft['--xod-shadow'], cssLight['--xod-shadow'], 'the soft shadow against content.css');
+    const fallbacks = [...CSS.matchAll(/var\((--xod-r-[a-z]+),\s*([^)]+)\)/g)];
+    assert(fallbacks.length >= 9, `the corner shapes in content.css: ${fallbacks.length}`);
+    for (const m of fallbacks) eq(m[2].trim(), soft[m[1]], `the fallback of ${m[1]} in content.css against the "soft" corners`);
+    for (const name of THEMES.VAR_NAMES) assert(name in cssLight || new RegExp(`var\\(${name},`).test(CSS), `${name} has no default in content.css`);
+  });
+
+  /* ───────── themes: the person's own — the rules (no browser needed) ───────── */
+
+  // a small deterministic random source, so a failure can be repeated
+  const lcg = (seed) => () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const ownBase = () => ({
+    format: 1, id: 'mine', name: 'Mine', mode: 'light', radius: 'round', shadow: 'soft',
+    light: { bg: '#ffffff', fg: '#111111', muted: '#555555', border: '#cccccc', soft: '#eeeeee', accent: '#aa2255', accentFg: '#ffffff' },
+  });
+  const KEYS = ['author', 'dark', 'format', 'id', 'license', 'light', 'mode', 'motion', 'name', 'pattern', 'radius', 'scene', 'shadow'];
+
+  await test('themes: a theme code is read — pasted text or a file — checked by the same rules, and refused with a reason; an id that is taken is never reused', async () => {
+    const code = (o) => JSON.stringify(o);
+    const ok = THEMES.parseCode(code(ownBase()), []);
+    assert(ok.ok && ok.reason === '' && !ok.renamed && Object.isFrozen(ok.theme), `a good code: ${JSON.stringify(ok)}`);
+    eq([ok.theme.id, ok.theme.name, ok.theme.mode, ok.theme.light.accent], ['mine', 'Mine', 'light', '#aa2255'], 'what was read');
+
+    // the reasons
+    const why = (t) => THEMES.parseCode(t, []).reason;
+    eq([why(''), why('   \n\t '), why('\ufeff'), why(undefined), why(null), why(5), why({})], ['empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty'], 'nothing to read');
+    eq([why('not json'), why('{"format":1,'), why('{\'a\':1}'), why('1 2')], ['json', 'json', 'json', 'json'], 'not JSON');
+    eq([why('[]'), why('null'), why('"text"'), why('42'), why('{}')], ['theme', 'theme', 'theme', 'theme', 'theme'], 'JSON that is not a theme');
+    const pad = (n) => code(ownBase()) + ' '.repeat(n - code(ownBase()).length);
+    assert(THEMES.parseCode(pad(THEMES.CODE_MAX), []).ok, 'a code of exactly the longest size is read');
+    eq(why(pad(THEMES.CODE_MAX + 1)), 'large', 'one character more is too large (and is not even parsed)');
+    eq(why('x'.repeat(5e6)), 'large', 'a huge text is refused at once');
+    assert(THEMES.parseCode('\ufeff' + code(ownBase()), []).ok, 'a byte order mark in front (some editors write one) does not matter');
+    assert(THEMES.parseCode(`\n\n  ${code(ownBase())}  \n`, []).ok, 'white space around the code does not matter');
+    const bad = THEMES.parseCode(code({ ...ownBase(), light: { ...ownBase().light, fg: '#cccccc' } }), []);
+    assert(!bad.ok && bad.reason === 'theme' && bad.theme === null && bad.errors.some((e) => /hard to read/.test(e)), `an unreadable theme is refused with the reason: ${JSON.stringify(bad)}`);
+
+    // ids: a built-in id, an id already in use or both are never taken again
+    eq(THEMES.parseCode(code({ ...ownBase(), id: 'calm' }), []).theme.id, 'calm-2', 'the id of a built-in theme');
+    eq(THEMES.parseCode(code({ ...ownBase(), id: 'default' }), []).theme.id, 'default-2', 'the id of the default theme');
+    const r2 = THEMES.parseCode(code(ownBase()), ['mine']);
+    eq([r2.theme.id, r2.renamed], ['mine-2', true], 'an id in use');
+    eq(THEMES.parseCode(code(ownBase()), ['mine', 'mine-2', 'mine-3']).theme.id, 'mine-4', 'the next free one');
+    eq(THEMES.parseCode(code({ ...ownBase(), id: 'calm' }), ['calm-2']).theme.id, 'calm-3', 'a built-in id and the next one in use');
+    const long = 'a'.repeat(32);
+    const rl = THEMES.parseCode(code({ ...ownBase(), id: long }), [long]);
+    assert(rl.ok && rl.theme.id.length <= 32 && /-2$/.test(rl.theme.id), `a long id keeps its length: ${rl.theme && rl.theme.id}`);
+    eq(THEMES.parseCode(code(ownBase()), ['other']).renamed, false, 'an id that is free stays');
+    const taken = ['mine'];
+    THEMES.parseCode(code(ownBase()), taken);
+    eq(taken, ['mine'], 'the list of ids in use is not changed');
+  });
+
+  await test('themes: what is exported reads back as the same theme — the built-in ones, mine, every mode — and the text is plain JSON in the documented order', async () => {
+    for (const t of THEMES.list()) {
+      const text = THEMES.exportCode(t);
+      assert(text.startsWith('{\n') && text.endsWith('}\n') && !text.includes('builtin'), `${t.id}: the shape of the text`);
+      const back = THEMES.parseCode(text, []);
+      assert(back.ok, `${t.id}: ${JSON.stringify(back.errors)}`);
+      eq(back.theme.id, THEMES.uniqueId(t.id, THEMES.ids()), `${t.id}: a built-in id is not taken again`);
+      eq(JSON.stringify({ ...back.theme, id: t.id }), JSON.stringify({ ...t, builtin: undefined }), `${t.id}: the same theme comes back`);
+      eq(Object.keys(JSON.parse(text)), ['format', 'id', 'name', 'author', 'license', 'mode', 'light', 'dark', 'radius', 'shadow', 'pattern', 'scene', 'motion'].filter((k) => k in t), `${t.id}: the fields in the order of the documentation`);
+      const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
+      eq(canon(JSON.parse(text)), canon({ ...t, builtin: undefined }), `${t.id}: nothing is added or lost`);
+    }
+    const lines = THEMES.exportCode(THEMES.get('neon')).split('\n');
+    assert(lines.some((l) => /^ {2}"dark": \{ "bg": "#0e0718", /.test(l)), 'one palette on one line');
+    assert(lines.length < 20, `a theme is a short text: ${lines.length} lines`);
+    eq(THEMES.exportCode(THEMES.parseCode(THEMES.exportCode(THEMES.get('sand')), []).theme), THEMES.exportCode(THEMES.parseCode(THEMES.exportCode(THEMES.parseCode(THEMES.exportCode(THEMES.get('sand')), []).theme), []).theme), 'export, import, export again: the same text');
+    // a theme with names in several languages keeps them all
+    const many = THEMES.validate({ ...ownBase(), name: { en: 'Mine', ar: 'ثيمي', ja: '私の' } }).theme;
+    eq(THEMES.parseCode(THEMES.exportCode(many), []).theme.name, { en: 'Mine', ar: 'ثيمي', ja: '私の' }, 'names in several languages');
+  });
+
+  await test('themes: hostile theme codes — damaged, mutated and invented text never throws, and whatever is accepted is a plain, frozen, strictly valid theme', async () => {
+    const rnd = lcg(20261127);
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const source = THEMES.exportCode(THEMES.get('neon'));
+    const pool = ['{', '}', '[', ']', '"', ':', ',', '.', '-', '#', '0', '9', 'a', 'f', 'z', '<', '>', ' ', '\n', '\u0000', '\u202e', '\u200b', '\ud800', '\\', 'e', 'null', '1e999', '"__proto__"', '"constructor"'];
+    let accepted = 0;
+    let refused = 0;
+    const accept = (text, at) => {
+      let r;
+      try { r = THEMES.parseCode(text, ['taken']); } catch (e) { assert(false, `${at}: parseCode() threw ${e.message} on ${JSON.stringify(text).slice(0, 120)}`); }
+      if (!r.ok) { refused++; assert(r.theme === null && r.reason, `${at}: a refusal has a reason and no theme`); return; }
+      accepted++;
+      const t = r.theme;
+      assert(Object.isFrozen(t) && Object.isFrozen(t.light || t.dark), `${at}: the theme is frozen`);
+      assert(Object.keys(t).every((k) => KEYS.includes(k)), `${at}: unknown fields in ${Object.keys(t)}`);
+      assert(THEMES.validate(t, { strict: true }).ok, `${at}: an accepted theme is strictly valid: ${JSON.stringify(THEMES.validate(t, { strict: true }).errors)}`);
+      assert(/^[a-z0-9][a-z0-9-]{0,31}$/.test(t.id) && t.id !== 'taken' && !THEMES.ids().includes(t.id), `${at}: the id ${t.id}`);
+      assert(!/[<>\u0000-\u001f\u200b-\u200f\u202a-\u202e]/.test(JSON.stringify(t.name)), `${at}: the name ${JSON.stringify(t.name)}`);
+      assert(({}).polluted === undefined && Object.getPrototypeOf(t) === Object.prototype, `${at}: the prototype`);
+    };
+    // 1. the real text with a few characters changed, removed or doubled
+    for (let i = 0; i < 2500; i++) {
+      let s = source;
+      for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n; k++) {
+        const at = Math.floor(rnd() * s.length);
+        const op = rnd();
+        if (op < 0.5) s = s.slice(0, at) + pick(pool) + s.slice(at + 1);
+        else if (op < 0.75) s = s.slice(0, at) + s.slice(at + 1 + Math.floor(rnd() * 6));
+        else s = s.slice(0, at) + s.slice(at, at + 1 + Math.floor(rnd() * 12)) + s.slice(at);
+      }
+      accept(s, `mutation ${i}`);
+    }
+    // 2. invented JSON: objects and lists nested at random, with the field names that matter
+    const names = ['format', 'id', 'name', 'mode', 'light', 'dark', 'bg', 'fg', 'pattern', 'scene', 'motion', 'type', 'opacity', 'speed', 'radius', '__proto__', 'constructor', 'prototype', 'toString', 'x'];
+    const value = (depth) => {
+      const r = rnd();
+      if (depth > 5 || r < 0.35) return pick([1, 0, -1, 0.5, 1e9, 'light', 'auto', '#ffffff', '#000', 'neon', '', 'x'.repeat(40), true, false, null, '<b>', 'calm']);
+      if (r < 0.5) return Array.from({ length: Math.floor(rnd() * 4) }, () => value(depth + 1));
+      return Object.fromEntries(Array.from({ length: Math.floor(rnd() * 8) }, () => [pick(names), value(depth + 1)]));
+    };
+    for (let i = 0; i < 1500; i++) accept(JSON.stringify(value(0)), `invented ${i}`);
+    // 3. the odd text
+    for (const odd of ['{"__proto__":{"polluted":1}}', '{"a":'.repeat(2000), '['.repeat(200000), '\u0000'.repeat(100), '{"format":1,"id":"x","name":"\u202ex","mode":"auto"}', `{"format":1,"id":"x","name":${JSON.stringify('x'.repeat(30))}}`]) accept(odd, 'odd');
+    assert(accepted > 20 && refused > 500, `the fuzz must reach both outcomes: accepted ${accepted}, refused ${refused}`);
+    // 4. what the checker takes in (a list of 5000, an object of 5000 keys) is bounded
+    assert(!THEMES.parseCode(JSON.stringify({ ...ownBase(), extra: Array.from({ length: 5000 }, () => 1) }), []).ok, 'a list of 5000 numbers is refused');
+  });
+
+  await test('themes: the kept list is checked again whenever it is read — damaged entries, repeated and built-in ids and anything past the limit are dropped', async () => {
+    const mk = (id, accent = '#aa2255') => ({ ...ownBase(), id, name: id, light: { ...ownBase().light, accent } });
+    const good = Array.from({ length: 5 }, (_, i) => mk(`t${i}`));
+    eq(THEMES.loadCustom({ v: 1, list: good }).map((t) => t.id), ['t0', 't1', 't2', 't3', 't4'], 'the usual shape');
+    eq(THEMES.loadCustom(good).map((t) => t.id), ['t0', 't1', 't2', 't3', 't4'], 'a bare list is read too');
+    for (const nothing of [undefined, null, 0, 1, 'text', true, {}, { list: 'x' }, { v: 1 }, { v: 1, list: {} }, [], [null, 5, 'x', [], {}]]) eq(THEMES.loadCustom(nothing), [], `nothing to keep in ${JSON.stringify(nothing)}`);
+    // damaged and repeated entries
+    const mixed = [mk('a'), { ...mk('b'), light: { ...mk('b').light, fg: '#eeeeee' } }, mk('a', '#112233'), mk('calm'), mk('default'), null, 'x', mk('c'), { ...mk('d'), format: 2 }];
+    eq(THEMES.loadCustom(mixed).map((t) => [t.id, t.light.accent]), [['a', '#aa2255'], ['c', '#aa2255']], 'unreadable, repeated, built-in, damaged: dropped; the first of two equal ids wins');
+    assert(THEMES.loadCustom(mixed).every((t) => Object.isFrozen(t) && !t.builtin), 'frozen, and never marked as a built-in theme');
+    // the limit: no more than MAX_CUSTOM are kept, and no more than three times that many are even looked at
+    const many = Array.from({ length: 40 }, (_, i) => mk(`m${i}`));
+    eq(THEMES.loadCustom(many).map((t) => t.id), many.slice(0, THEMES.MAX_CUSTOM).map((t) => t.id), 'the first ones are kept');
+    const junk = Array.from({ length: THEMES.MAX_CUSTOM * 3 }, () => null);
+    eq(THEMES.loadCustom([...junk, mk('late')]), [], 'a list that starts with too many damaged entries is given up on');
+    eq(THEMES.loadCustom([...junk.slice(1), mk('late')]).map((t) => t.id), ['late'], 'just inside what is looked at');
+    const t0 = Date.now();
+    THEMES.loadCustom(Array.from({ length: 2e6 }, () => 1));
+    assert(Date.now() - t0 < 500, 'a huge stored list is not walked');
+    // hostile entries
+    const proto = JSON.parse('{"v":1,"list":[{"__proto__":{"polluted":1}}, {"format":1,"id":"p","name":"P","mode":"auto","light":{"bg":"#fff","fg":"#000","muted":"#444","border":"#ccc","soft":"#eee","accent":"#a00","accentFg":"#fff"},"dark":{"bg":"#000","fg":"#fff","muted":"#bbb","border":"#333","soft":"#111","accent":"#f66","accentFg":"#000"},"__proto__":{"polluted":2}}]}');
+    const kept = THEMES.loadCustom(proto);
+    eq(kept.map((t) => t.id), ['p'], 'the entry with a prototype key is read for what it is');
+    assert(({}).polluted === undefined && kept[0].polluted === undefined, 'nothing reached the prototype');
+  });
+
+  await test('themes: ids and names — made from a name, never taken twice, never longer than allowed, and the editor\'s working copy is the theme it came from', async () => {
+    eq([THEMES.slug('My Theme'), THEMES.slug('  Café  Crème!! '), THEMES.slug('日本語'), THEMES.slug('ثيمي'), THEMES.slug(''), THEMES.slug(null), THEMES.slug('---'), THEMES.slug('A'.repeat(60))], ['my-theme', 'cafe-creme', 'theme', 'theme', 'theme', 'theme', 'theme', 'a'.repeat(24)], 'slug');
+    assert(/^[a-z0-9][a-z0-9-]{0,31}$/.test(THEMES.slug('x-'.repeat(40))), 'a slug is always a valid id');
+    eq([THEMES.uniqueId('mine', []), THEMES.uniqueId('mine', ['mine']), THEMES.uniqueId('mine', new Set(['mine', 'mine-2'])), THEMES.uniqueId('Bad Id', []), THEMES.uniqueId(undefined, ['theme'])], ['mine', 'mine-2', 'mine-3', 'theme', 'theme-2'], 'uniqueId');
+    // names: only what a name may hold, at most NAME_MAX, never half of a surrogate pair
+    eq(THEMES.cleanName('A<b>B'), 'AbB', 'markup characters go');
+    eq(THEMES.cleanName('x\u202ey\u200bz\u0000'), 'xyz', 'direction marks, zero-width and control characters go');
+    eq(THEMES.cleanName('م\u200cن'), 'م\u200cن', 'the joiner that Persian needs stays');
+    eq(THEMES.cleanName('😀'.repeat(20)).length <= THEMES.NAME_MAX && /^(?:😀)+$/u.test(THEMES.cleanName('😀'.repeat(20))), true, 'an emoji is never cut in half');
+    eq(THEMES.cleanName('y'.repeat(50)).length, THEMES.NAME_MAX, 'the longest name');
+    eq([THEMES.cleanName(null), THEMES.cleanName(undefined), THEMES.cleanName(12)], ['', '', '12'], 'odd input');
+    assert(THEMES.validate({ ...ownBase(), name: THEMES.cleanName('<script>alert(1)</script> ok') }).ok, 'a cleaned name is always accepted');
+    eq([THEMES.copyName('Calm', []), THEMES.copyName('Calm', ['Calm 2']), THEMES.copyName('Calm 2', ['Calm 2']), THEMES.copyName('', []), THEMES.copyName('  ', ['Theme 2'])], ['Calm 2', 'Calm 3', 'Calm 3', 'Theme 2', 'Theme 3'], 'copyName');
+    const longCopy = THEMES.copyName('n'.repeat(28), []);
+    assert(longCopy.length <= THEMES.NAME_MAX && /^n+ 2$/.test(longCopy), `a copy of a long name still fits: ${longCopy}`);
+    assert(THEMES.validate({ ...ownBase(), name: THEMES.copyName('😀'.repeat(14), []) }).ok, 'a copy of a name made of emoji fits too');
+
+    // the editor's working copy: back to the theme it was made from, whatever the theme is
+    for (const t of THEMES.list()) {
+      const d = THEMES.draftOf(t, 'en');
+      eq(THEMES.COLOR_KEYS.filter((k) => !d.light[k] || !d.dark[k]), [], `${t.id}: both palettes are in the working copy`);
+      const back = THEMES.validate(THEMES.themeOf(d));
+      assert(back.ok, `${t.id}: ${JSON.stringify(back.errors)}`);
+      eq(JSON.stringify(back.theme), JSON.stringify({ ...t, builtin: undefined }), `${t.id}: the working copy gives the same theme back`);
+      d.light.bg = '#123456';
+      assert(!t.light || t.light.bg !== '#123456', `${t.id}: the working copy is a copy`);
+    }
+    const d = THEMES.draftOf(THEMES.validate({ ...ownBase(), name: { en: 'Mine', ar: 'ثيمي' } }).theme, 'ar');
+    eq([d.name, THEMES.themeOf(d).name], ['ثيمي', { en: 'Mine', ar: 'ثيمي' }], 'names in several languages are kept while the name is untouched');
+    d.name = 'New';
+    eq(THEMES.themeOf(d).name, 'New', 'and replaced once it is changed');
+    eq(THEMES.themeOf({ ...THEMES.draftOf(THEMES.get('calm'), 'en'), id: null }).id, 'draft', 'a new theme has a placeholder id until it is saved');
+  });
+
+  await test('themes: the readability list the editor shows is the checker\'s own — the same verdict as validate(), for every kind of palette', async () => {
+    const rnd = lcg(77);
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const rndHex = () => `#${Math.floor(rnd() * 0xffffff).toString(16).padStart(6, '0')}`;
+    const best = (bg) => (THEMES.contrast('#000000', bg) >= THEMES.contrast('#ffffff', bg) ? '#000000' : '#ffffff');
+    const palette = () => {
+      if (rnd() < 0.3) return Object.fromEntries(THEMES.COLOR_KEYS.map((k) => [k, rndHex()]));                  // anything
+      const bg = rndHex();
+      const accent = rndHex();
+      return { bg, fg: best(bg), muted: rnd() < 0.5 ? best(bg) : rndHex(), border: rndHex(), soft: rnd() < 0.7 ? bg : rndHex(), accent, accentFg: best(accent) };
+    };
+    let good = 0;
+    let refused = 0;
+    let warned = 0;
+    for (let i = 0; i < 600; i++) {
+      const mode = pick(['auto', 'light', 'dark']);
+      const pattern = rnd() < 0.5 ? null : { type: pick(THEMES.PATTERNS), color: pick([...THEMES.COLOR_REFS, rndHex()]), opacity: 0.04 + rnd() * 0.26, scale: 1 };
+      const t = { format: 1, id: 'x', name: 'X', mode, light: palette(), dark: palette() };
+      if (pattern) t.pattern = { ...pattern, opacity: Math.round(pattern.opacity * 100) / 100 };
+      const v = THEMES.validate(t);
+      const shades = mode === 'auto' ? ['light', 'dark'] : [mode];
+      const rows = shades.flatMap((s) => THEMES.readability(t[s], t.pattern || null));
+      const bad = rows.filter((r) => r.level === 'bad');
+      const warn = rows.filter((r) => r.level === 'warn');
+      eq(v.ok, bad.length === 0, `case ${i}: the editor and the checker disagree (${JSON.stringify(rows.filter((r) => r.level !== 'ok').map((r) => [r.id, r.ratio]))})`);
+      if (v.ok) { good++; eq(v.warnings.length, warn.length, `case ${i}: the advice`); } else { refused++; eq(v.errors.filter((e) => /hard to read/.test(e)).length, bad.length, `case ${i}: the refusals`); }
+      if (warn.length) warned++;
+      for (const r of rows) assert(r.ratio >= 1 && r.ratio <= 21 && r.min > 0 && (r.level !== 'bad' || r.ratio < r.min) && (r.level !== 'ok' || r.ratio >= Math.max(r.min, r.soft)), `case ${i}: ${JSON.stringify(r)}`);
+    }
+    assert(good > 60 && refused > 60 && warned > 10, `the cases must reach every verdict: good ${good}, refused ${refused}, advice ${warned}`);
+    // every line the editor can show has a pair of colour names in the language files (a pattern line is about the pattern)
+    const ids = new Set(THEMES.readability(THEMES.get('calm').light, THEMES.get('calm').pattern).map((r) => r.id));
+    eq([...ids].sort(), ['accent', 'icon', 'label', 'muted', 'patMuted', 'patText', 'text'], 'the checks that exist');
+    // a pattern is worse than a plain background: the same palette can pass without it and fail with it
+    const pal = { bg: '#ffffff', fg: '#9a9a9a', muted: '#9a9a9a', border: '#ccc', soft: '#fff', accent: '#aa2255', accentFg: '#fff' };
+    assert(THEMES.readability(pal, null).some((r) => r.id === 'text' && r.level === 'bad'), 'sanity: grey text on white is refused');
+    const solid = { ...pal, fg: '#595959', muted: '#595959' };
+    assert(!THEMES.readability(solid, null).some((r) => r.level === 'bad'), 'readable without a pattern');
+    assert(THEMES.readability(solid, { type: 'dots', color: '#000000', opacity: 0.3, scale: 1 }).some((r) => r.id === 'patText' && r.level === 'bad'), 'but not on a strong dark pattern');
+  });
+
+  await test('themes: every rule that starts a scene animation also needs the panel to be on screen (.xod-on), so nothing runs behind a hidden panel', async () => {
+    const selectors = [...CSS.matchAll(/(?:^|\n)([^{}\n]*\.xod-(?:hot|busy)\b[^{}\n]*)\{/g)].map((m) => m[1].trim());
+    assert(selectors.length >= 5, `the rules for the hover and busy states: ${selectors.length}`);
+    eq(selectors.filter((s) => !/\.xod-on\b/.test(s)), [], 'rules for .xod-hot or .xod-busy without .xod-on');
+  });
+
+  /* ───────── themes: in the page ───────── */
+
+  await test('themes: the default theme changes nothing — no style on the interface, no extra elements, no motion, the old colours and shapes', async () => {
+    for (const x of ['light', 'dark']) {
+      const { ctx, page, errors } = await openHome(browser, { query: `?theme=${x}` });
+      try {
+        await spyAnimate(page);
+        await gotoEnd(page);
+        await untilPanel(page, true);
+        await sleep(400);
+        const got = await page.evaluate(() => {
+          const root = document.getElementById('xod-root');
+          const gate = document.getElementById('xod-gate');
+          const cs = (id) => getComputedStyle(document.getElementById(id));
+          return {
+            set: [...root.style].filter((n) => n !== '--xod-left' && n !== '--xod-width'),
+            scheme: root.style.getPropertyValue('color-scheme'),
+            theme: root.getAttribute('data-theme'),
+            extra: document.querySelectorAll('.xod-deco, .xod-scene').length,
+            kids: [...gate.children].map((c) => c.id || c.className),
+            chipBg: cs('xod-chip').backgroundColor, gateBg: cs('xod-gate').backgroundColor, btnBg: cs('xod-more').backgroundColor,
+            radii: [cs('xod-chip').borderTopLeftRadius, cs('xod-gate').borderTopLeftRadius, cs('xod-more').borderTopLeftRadius],
+            entrances: window.__anims.filter((a) => a.id === 'xod-gate').length,
+          };
+        });
+        eq(got, {
+          set: [], scheme: '', theme: 'default', extra: 0, kids: ['xod-title', 'xod-hint', 'xod-more', 'xod-gate-settings'],
+          chipBg: x === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)', gateBg: x === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)', btnBg: 'rgb(29, 155, 240)',
+          radii: ['999px', '18px', '999px'], entrances: 0,
+        }, `the default theme in a ${x} X`);
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  await test('themes: every theme paints the chip, the panel, the button and the settings sheet from its palette — in X\'s light, dim and dark', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      await gotoEnd(page);
+      await untilPanel(page, true);
+      for (const id of THEME_IDS) {
+        for (const x of ['light', 'dim', 'dark']) {
+          await page.evaluate(([t, mode]) => { window.__xod.set({ theme: t }); window.__mock.setTheme(mode); window.__xod.tick(); }, [id, x]);
+          await sleep(60);
+          const dark = x !== 'light';
+          const theme = THEMES.get(id);
+          const want = THEMES.paletteOf(theme, dark).colors;
+          const vars = THEMES.resolve(theme, dark).vars;
+          const got = await page.evaluate(() => {
+            const cs = (sel) => getComputedStyle(document.querySelector(sel));
+            const root = document.getElementById('xod-root');
+            return {
+              chip: [cs('#xod-chip').backgroundColor, cs('#xod-chip').color, cs('#xod-chip').borderTopColor],
+              gate: [cs('#xod-gate').backgroundColor, cs('#xod-gate .xod-title').color, cs('#xod-gate .xod-hint').color],
+              button: [cs('#xod-more').backgroundColor, cs('#xod-more').color],
+              sheet: cs('#xod-sheet').backgroundColor,
+              radii: [cs('#xod-chip').borderTopLeftRadius, cs('#xod-gate').borderTopLeftRadius, cs('#xod-more').borderTopLeftRadius],
+              scheme: root.style.getPropertyValue('color-scheme'), attr: root.getAttribute('data-theme'),
+              warn: (() => {                                           // the chip's "something is wrong" text, made visible for an instant
+                const chip = document.getElementById('xod-chip');
+                const had = chip.classList.contains('xod-warn');
+                chip.classList.add('xod-warn');
+                const c = getComputedStyle(document.getElementById('xod-count')).color;
+                if (!had) chip.classList.remove('xod-warn');
+                return c;
+              })(),
+            };
+          });
+          const rgb = hexRgb;
+          const where = `${id} in a ${x} X`;
+          eq(got.warn, id === 'default' ? 'rgb(244, 33, 46)' : rgb(vars['--xod-warn']), `${where}: the warning text of the chip`);
+          assert(id === 'default' || THEMES.contrast(vars['--xod-warn'], want.bg) >= 4.5, `${where}: the warning text of the chip is hard to read`);
+          eq(got.chip, [rgb(want.bg), rgb(want.fg), rgb(want.border)], `${where}: the chip`);
+          eq(got.gate, [rgb(want.bg), rgb(want.fg), rgb(want.muted)], `${where}: the panel`);
+          eq(got.button, [rgb(want.accent), rgb(want.accentFg)], `${where}: the button`);
+          eq(got.sheet, rgb(want.bg), `${where}: the settings sheet`);
+          eq(got.radii, id === 'default' ? ['999px', '18px', '999px'] : [vars['--xod-r-chip'], vars['--xod-r-panel'], vars['--xod-r-btn']], `${where}: the corners`);
+          eq([got.scheme, got.attr], [id === 'default' ? '' : THEMES.resolve(theme, dark).scheme, id], `${where}: colour scheme and theme name on the root`);
+        }
+      }
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  for (const vp of [
+    { name: 'desktop', opt: {}, hover: true },
+    { name: 'a 320px phone', opt: { mobile: true, viewport: { width: 320, height: 700 } }, hover: false },
+  ]) {
+    await test(`themes: no theme moves or resizes the chip, the button or the edges of the panel (${vp.name}), and the last post stays clear of the panel`, async () => {
+      const { ctx, page, errors } = await openHome(browser, vp.opt);
+      try {
+        await gotoEnd(page);
+        await untilPanel(page, true);
+        const rects = () => page.evaluate(() => {
+          const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; };
+          const scene = document.querySelector('.xod-scene[data-place="peek"]');
+          const last = [...document.querySelectorAll('article[data-pid]')].map((a) => a.getBoundingClientRect().bottom).sort((p, q) => q - p)[0];
+          return { chip: r('#xod-chip'), more: r('#xod-more'), link: r('#xod-gate-settings'), gate: r('#xod-gate'), lastBottom: last, peekTop: scene ? scene.getBoundingClientRect().top : null };   // (the box of the creature includes the room for its jumps)
+        });
+        const same = (a, b, msg) => { for (let i = 0; i < a.length; i++) assert(Math.abs(a[i] - b[i]) <= 0.6, `${msg}: ${JSON.stringify(a)} instead of ${JSON.stringify(b)}`); };
+        let base = null;
+        for (const id of THEME_IDS) {
+          await page.evaluate((t) => window.__xod.set({ theme: t }), id);
+          await page.evaluate(() => window.__xod.tick());
+          await gotoEnd(page, { wait: 300 });                                 // a theme may add room under the posts: scroll to the new end
+          await sleep(300);
+          const m = await rects();
+          if (!base) base = m;
+          same(m.chip, base.chip, `${id}: the chip moved or changed its size`);
+          same(m.more, base.more, `${id}: the button moved or changed its size`);
+          same(m.link, base.link, `${id}: the settings link moved`);
+          same([m.gate[0], m.gate[1], m.gate[3]], [base.gate[0], base.gate[1], base.gate[3]], `${id}: the panel's left, right or bottom edge moved`);
+          const grew = base.gate[2] - m.gate[2];
+          if (SCENE_OF[id] === 'hourglass') assert(grew >= 40 && grew <= 60, `${id}: the panel should grow upwards by the hourglass only (grew ${grew}px)`);
+          else assert(Math.abs(grew) <= 0.6, `${id}: the panel's height changed by ${grew}px`);
+          assert(m.lastBottom <= m.gate[2] + 1, `${id}: the last post is behind the panel (${m.lastBottom} > ${m.gate[2]})`);
+          if (m.peekTop !== null) assert(m.lastBottom <= m.peekTop + 1, `${id}: the creature on the panel's edge covers the last post (${m.lastBottom} > ${m.peekTop})`);
+          if (vp.hover) {
+            await page.hover('#xod-more');
+            await sleep(300);
+            const h = await rects();
+            same(h.more, m.more, `${id}: the button moved while the pointer is on it`);
+            same(h.gate, m.gate, `${id}: the panel moved while the pointer is on the button`);
+            await page.mouse.move(2, 2);
+            await sleep(150);
+          }
+        }
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    });
+  }
+
+  await test('themes: the room that a tall panel needs under the last post is given back when the page is left or the extension is switched off — no blank scroll room stays behind', async () => {
+    const { ctx, page, errors } = await openHome(browser, { mobile: true, viewport: { width: 320, height: 700 }, settings: { theme: 'hourglass', lang: 'ru' } });
+    try {
+      await gotoEnd(page);
+      await untilPanel(page, true);
+      const room = () => page.evaluate(() => {
+        const s = document.getElementById('xod-spacer');
+        return { on: s.classList.contains('xod-on'), inline: s.style.height, css: getComputedStyle(s).height };
+      });
+      const tall = await room();
+      assert(tall.on && parseFloat(tall.css) > 300, `the hourglass panel in Russian on a 320px phone needs more than the usual 300px: ${JSON.stringify(tall)}`);
+      // leaving the home timeline: the room goes away completely (the old code kept the taller height, as an inline style, for good)
+      await page.evaluate(() => window.__mock.navigate('/someone/status/777'));
+      await sleep(1000);
+      eq(await room(), { on: false, inline: '', css: '0px' }, 'the room on another page');
+      // coming back: the panel and its room are back
+      await page.evaluate(() => window.__mock.navigate('/home'));
+      await sleep(1000);
+      await untilPanel(page, true);
+      const again = await room();
+      assert(again.on && parseFloat(again.css) > 300, `the room after coming back: ${JSON.stringify(again)}`);
+      // switched off: the same
+      await page.evaluate(() => { window.__xod.set({ enabled: false }); window.__xod.tick(); });
+      eq(await room(), { on: false, inline: '', css: '0px' }, 'the room after the extension is switched off');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('start-up: saved settings that arrive late (slow storage), after the hook has spoken and the interface is on screen, are shown as soon as they come — language, switch, theme', async () => {
+    const { ctx, page, errors } = await openHome(browser, { slowStorage: { ms: 1000, value: { enabled: true, lang: 'ar', theme: 'neon' } }, query: '?theme=light' });
+    try {
+      await sleep(2200);
+      const got = await page.evaluate(() => {
+        const root = document.getElementById('xod-root');
+        return {
+          dir: root.getAttribute('dir'), theme: root.getAttribute('data-theme'), lang: document.getElementById('xod-lang').value,
+          switchOn: document.getElementById('xod-switch').getAttribute('aria-checked'), title: document.querySelector('#xod-sheet .xod-h').textContent,
+          picked: [...document.querySelectorAll('.xod-swatch')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.theme),
+          chipBg: getComputedStyle(document.getElementById('xod-chip')).backgroundColor,
+        };
+      });
+      eq(got, { dir: 'rtl', theme: 'neon', lang: 'ar', switchOn: 'true', title: LOCALES.ar.title, picked: ['neon'], chipBg: hexRgb(THEMES.get('neon').dark.bg) }, 'what the interface shows once the late settings have arrived');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: the picker in the settings sheet — one button per theme, chosen by click or arrow keys, saved, kept after a reload, named in the language in use', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      await page.click('#xod-gear');
+      const info = () => page.evaluate(() => {
+        const sw = [...document.querySelectorAll('.xod-swatch')];
+        return {
+          ids: sw.map((b) => b.dataset.theme),
+          names: sw.map((b) => b.querySelector('.xod-sw-name').textContent),
+          checked: sw.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.theme),
+          tab0: sw.filter((b) => b.tabIndex === 0).map((b) => b.dataset.theme),
+          label: document.getElementById('xod-theme-label').textContent,
+          roles: [document.getElementById('xod-themes').getAttribute('role'), [...new Set(sw.map((b) => b.getAttribute('role')))], document.getElementById('xod-themes').getAttribute('aria-labelledby')],
+        };
+      });
+      let got = await info();
+      eq(got.ids, THEME_IDS, 'one button per built-in theme, in order');
+      eq(got.names, THEME_IDS.map((id) => LOCALES.en[`theme_${id}`]), 'the names in English');
+      eq(got.label, LOCALES.en.theme, 'the label of the group');
+      eq([got.checked, got.tab0, got.roles], [['default'], ['default'], ['radiogroup', ['radio'], 'xod-theme-label']], 'the chosen theme, the one Tab stop, the roles');
+
+      await page.click('.xod-swatch[data-theme="neon"]');
+      await sleep(150);
+      eq(await page.evaluate(() => window.__xod.theme().id), 'neon', 'the theme after a click');
+      eq(JSON.parse(await page.evaluate(() => localStorage.getItem('xod-settings'))).theme, 'neon', 'saved');
+      got = await info();
+      eq([got.checked, got.tab0], [['neon'], ['neon']], 'the chosen button and the Tab stop follow the choice');
+      eq(await page.evaluate(() => getComputedStyle(document.getElementById('xod-chip')).backgroundColor), hexRgb(THEMES.get('neon').dark.bg), 'the chip is painted at once');
+
+      // the arrow keys move and choose, like any group of radio buttons
+      await page.focus('.xod-swatch[data-theme="neon"]');
+      const key = async (k) => { await page.keyboard.press(k); await sleep(120); return page.evaluate(() => [window.__xod.theme().id, document.activeElement.dataset.theme]); };
+      eq(await key('ArrowRight'), ['paper', 'paper'], 'ArrowRight');
+      eq(await key('ArrowDown'), ['hourglass', 'hourglass'], 'ArrowDown');
+      eq(await key('ArrowRight'), ['default', 'default'], 'after the last one comes the first');
+      eq(await key('ArrowLeft'), ['hourglass', 'hourglass'], 'before the first comes the last');
+      eq(await key('Home'), ['default', 'default'], 'Home');
+      eq(await key('End'), ['hourglass', 'hourglass'], 'End');
+      eq(await key('ArrowUp'), ['paper', 'paper'], 'ArrowUp');
+      eq(await key('a'), ['paper', 'paper'], 'another key changes nothing');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const y0 = await page.evaluate(() => window.__pos());
+      await key('ArrowDown');
+      eq(await page.evaluate(() => window.__pos()), y0, 'the arrow keys do not scroll the page behind the sheet');
+
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.__xod && window.__xod.state().ready, null, { timeout: 8000 });
+      await sleep(300);
+      eq(await page.evaluate(() => window.__xod.theme().id), 'hourglass', 'the choice after a reload');
+
+      // the names follow the language; in a right-to-left language the left arrow goes forward
+      await page.click('#xod-gear');
+      await page.selectOption('#xod-lang', 'ar');
+      await sleep(150);
+      got = await info();
+      eq(got.names, THEME_IDS.map((id) => LOCALES.ar[`theme_${id}`]), 'the names in Arabic');
+      eq([got.label, got.checked], [LOCALES.ar.theme, ['hourglass']], 'the label in Arabic, the choice kept');
+      await page.focus('.xod-swatch[data-theme="hourglass"]');
+      eq(await key('ArrowLeft'), ['default', 'default'], 'right to left: ArrowLeft goes to the next one');
+      eq(await key('ArrowRight'), ['hourglass', 'hourglass'], 'right to left: ArrowRight goes back');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: a saved theme that does not exist, or a damaged value, shows the default theme', async () => {
+    const { ctx, page, errors } = await openHome(browser);
+    try {
+      for (const bad of ['nope', 'NEON', ' neon', '__proto__', 'toString', 5, null, ['neon'], { id: 'neon' }]) {
+        await page.evaluate((v) => localStorage.setItem('xod-settings', JSON.stringify({ lang: 'en', theme: v })), bad);
+        await page.reload({ waitUntil: 'load' });
+        await page.waitForFunction(() => window.__xod && window.__xod.state().ready, null, { timeout: 8000 });
+        await sleep(120);
+        const got = await page.evaluate(() => {
+          const root = document.getElementById('xod-root');
+          return {
+            saved: window.__xod.state().settings.theme, id: window.__xod.theme().id, attr: root.getAttribute('data-theme'),
+            extra: document.querySelectorAll('.xod-deco, .xod-scene').length, set: [...root.style].filter((n) => n !== '--xod-left' && n !== '--xod-width'),
+          };
+        });
+        eq(got, { saved: 'default', id: 'default', attr: 'default', extra: 0, set: [] }, `a saved theme of ${JSON.stringify(bad)}`);
+      }
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: the panel enters with its theme\'s own motion; the default theme has none; "reduce motion" switches all of it off', async () => {
+    const ENTER_OF = { calm: 'rise', midnight: 'rise', sand: 'pop', neon: 'pop', paper: 'rise', hourglass: 'pop' };
+    for (const reduced of [false, true]) {
+      const { ctx, page, errors } = await openHome(browser);
+      try {
+        if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+        await spyAnimate(page);
+        for (const id of THEME_IDS) {
+          await page.evaluate((t) => { window.scrollTo(0, 0); window.__xod.set({ theme: t }); window.__anims.length = 0; }, id);
+          await untilPanel(page, false);
+          await gotoEnd(page, { wait: 200 });
+          await untilPanel(page, true);
+          const got = await page.evaluate(() => window.__anims.filter((a) => a.id === 'xod-gate'));
+          const kind = ENTER_OF[id];
+          if (!kind || reduced) { eq(got, [], `${id}${reduced ? ' with reduced motion' : ''}: no entrance motion`); }
+          else {
+            eq(got.length, 1, `${id}: one entrance`);
+            eq([got[0].kf, got[0].dur], [THEMES.enterFrames(kind), 420], `${id}: the frames of "${kind}"`);
+          }
+          // the scenes: moving when motion is allowed, still when it is not
+          const moving = await page.evaluate(() => [...document.querySelectorAll('.xod-scene, .xod-scene *')].flatMap((e) => e.getAnimations()).length);
+          if (reduced) eq(moving, 0, `${id} with reduced motion: nothing in the scene may move`);
+          else if (SCENE_OF[id] === 'hourglass' || SCENE_OF[id] === 'buddy') assert(moving > 0, `${id}: its scene should be moving`);
+        }
+        // and the panel ends up exactly where the default theme puts it
+        const where = await page.evaluate(() => { const g = document.getElementById('xod-gate').getBoundingClientRect(); return [Math.round((g.left + g.right) / 2), Math.round(g.bottom)]; });
+        await page.evaluate(() => window.__xod.set({ theme: 'default' }));
+        await sleep(200);
+        eq(await page.evaluate(() => { const g = document.getElementById('xod-gate').getBoundingClientRect(); return [Math.round((g.left + g.right) / 2), Math.round(g.bottom)]; }), where, 'the panel is centred and at the same height after the motion');
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  await test('themes: patterns and scenes — the right ones for each theme, plain shapes only, hidden from screen readers, never in the way of a click, gone when the theme changes', async () => {
+    const PLACE = { buddy: 'peek', burst: 'overlay', hourglass: 'top' };
+    const { ctx, page, errors } = await openHome(browser);
+    try {
+      await gotoEnd(page);
+      await untilPanel(page, true);
+      for (const id of [...THEME_IDS, 'default']) {
+        await page.evaluate((t) => window.__xod.set({ theme: t }), id);
+        await sleep(100);
+        const got = await page.evaluate(() => {
+          const gate = document.getElementById('xod-gate');
+          const decos = [...document.querySelectorAll('.xod-deco')];
+          const scenes = [...document.querySelectorAll('.xod-scene')];
+          const all = [...decos, ...scenes].flatMap((n) => [n, ...n.querySelectorAll('*')]);
+          const attrs = [];
+          for (const n of all) for (const a of n.attributes) attrs.push([n.localName, a.name, a.value]);
+          return {
+            decos: decos.length, patterns: document.querySelectorAll('.xod-deco svg.xod-pattern').length, firstChild: !!decos[0] && gate.firstElementChild === decos[0],
+            scenes: scenes.map((s) => [[...s.classList].find((c) => /^xod-scene-/.test(c)), s.getAttribute('data-place'), s.getAttribute('aria-hidden'), getComputedStyle(s).pointerEvents]),
+            particles: document.querySelectorAll('.xod-bp').length,
+            moving: scenes.flatMap((s) => [s, ...s.querySelectorAll('*')]).flatMap((e) => e.getAnimations()).length,
+            tags: [...new Set(all.map((n) => n.localName))].sort(), attrs,
+          };
+        });
+        const pattern = PATTERN_OF[id];
+        const scene = SCENE_OF[id];
+        eq([got.decos, got.patterns], [pattern ? 1 : 0, pattern ? 1 : 0], `${id}: the pattern`);
+        if (pattern) assert(got.firstChild, `${id}: the pattern must sit behind everything else on the panel`);
+        eq(got.scenes, scene ? [[`xod-scene-${scene}`, PLACE[scene], 'true', 'none']] : [], `${id}: the scene`);
+        eq(got.particles, id === 'neon' ? 16 : 0, `${id}: confetti pieces`);
+        if (scene) assert(got.moving > 0, `${id}: the scene should be moving`);
+        // plain shapes only: nothing that loads, links, runs or styles anything
+        const allowed = ['circle', 'defs', 'div', 'ellipse', 'g', 'path', 'pattern', 'rect', 'span', 'svg'];
+        assert(got.tags.every((t) => allowed.includes(t)), `${id}: unexpected elements ${got.tags.join(',')}`);
+        for (const [tag, name, value] of got.attrs) {
+          assert(!/^on/i.test(name) && !/^(href|xlink:href|src|srcset|action|formaction)$/i.test(name), `${id}: <${tag} ${name}> must not be there`);
+          assert(!/javascript:|data:|<|>/i.test(value), `${id}: <${tag} ${name}="${value}"> looks like a script or markup`);
+          if (/url\(/i.test(value)) assert(/^url\(#xod-pat-\d+\)$/.test(value), `${id}: <${tag} ${name}="${value}"> may only point at the pattern inside the page`);
+          if (name === 'style') assert(/^(--[a-z-]+:\s*[#0-9a-z.\-%\s]+;\s*)+$/i.test(value), `${id}: the style of <${tag}> may only hold custom properties: ${value}`);
+        }
+      }
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: the creature watches the pointer only while the panel is on screen; no other theme listens to the pointer; scenes cost no script time while idle', async () => {
+    const { ctx, page, errors } = await openHome(browser, { settings: { theme: 'sand' } });
+    try {
+      const listening = () => page.evaluate(() => window.__xod.theme().pointer);
+      eq(await listening(), false, 'no panel yet: not listening');
+      await gotoEnd(page);
+      await untilPanel(page, true);
+      eq(await listening(), true, 'panel on screen: listening');
+      const look = async (x, y) => {
+        await page.mouse.move(x, y);
+        await sleep(120);
+        return page.evaluate(() => { const s = document.querySelector('.xod-scene-buddy').style; return [parseFloat(s.getPropertyValue('--lx')), parseFloat(s.getPropertyValue('--ly'))]; });
+      };
+      const left = await look(40, 300);
+      const right = await look(1240, 300);
+      assert(left[0] < -0.5 && right[0] > 0.5, `the eyes should follow the pointer: ${JSON.stringify([left, right])}`);
+      assert([...left, ...right].every((n) => Math.abs(n) <= 2.7), `the eyes stay in their sockets: ${JSON.stringify([left, right])}`);
+      // moving the pointer around does not wake the page's own update loop
+      const t0 = await page.evaluate(() => window.__xod.ticks());
+      for (let k = 0; k < 25; k++) { await page.mouse.move(100 + k * 40, 200 + (k % 5) * 30); await sleep(30); }
+      await sleep(1500);
+      assert((await page.evaluate(() => window.__xod.ticks())) - t0 <= 2, 'moving the pointer made the page run its update loop');
+      for (const other of ['calm', 'neon', 'hourglass', 'default']) {
+        await page.evaluate((t) => window.__xod.set({ theme: t }), other);
+        eq(await listening(), false, `${other}: has no creature, must not listen`);
+      }
+      await page.evaluate(() => window.__xod.set({ theme: 'sand' }));
+      eq(await listening(), true, 'listening again with the creature back');
+      await page.click('#xod-more');
+      await until(page, () => window.__mock.info().items >= 40);
+      await untilPanel(page, false);
+      eq(await listening(), false, 'the panel is gone: not listening');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: while X\'s own dialog hides the interface the creature does not watch the pointer, and "the pointer is on the button" cannot outlive the panel', async () => {
+    const { ctx, page, errors } = await openHome(browser, { settings: { theme: 'sand' } });
+    try {
+      const listening = () => page.evaluate(() => window.__xod.theme().pointer);
+      const rootDisplay = () => page.evaluate(() => getComputedStyle(document.getElementById('xod-root')).display);
+      await gotoEnd(page);
+      await untilPanel(page, true);
+      eq(await listening(), true, 'panel on screen: listening');
+      await page.evaluate(() => { window.__dlg = window.__mock.openModal(); });
+      await until(page, () => getComputedStyle(document.getElementById('xod-root')).display === 'none');
+      eq(await listening(), false, 'a dialog hides the interface: nothing to look at, so not listening');
+      await page.evaluate(() => window.__dlg.remove());
+      await until(page, () => getComputedStyle(document.getElementById('xod-root')).display !== 'none');
+      eq([await rootDisplay() !== 'none', await listening()], [true, true], 'the dialog is gone: the interface and the listening are back');
+      // the "pointer is on the button" mark goes with the panel, even when the browser never reports that the pointer left
+      await page.click('#xod-more');
+      await until(page, () => window.__mock.info().items >= 40);
+      await untilPanel(page, false);
+      await page.evaluate(() => document.getElementById('xod-gate').classList.add('xod-hot'));
+      await page.evaluate(() => window.__xod.tick());
+      eq(await page.evaluate(() => document.getElementById('xod-gate').classList.contains('xod-hot')), false, 'the hover mark is dropped while the panel is away');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: in a right-to-left language the creature sits at the other end of the panel', async () => {
+    for (const [lang, side] of [['en', 'right'], ['ar', 'left']]) {
+      const { ctx, page, errors } = await openHome(browser, { settings: { theme: 'sand', lang } });
+      try {
+        await gotoEnd(page);
+        await untilPanel(page, true);
+        const g = await page.evaluate(() => {
+          const s = document.querySelector('.xod-scene-buddy').getBoundingClientRect();
+          const p = document.getElementById('xod-gate').getBoundingClientRect();
+          return { mid: (s.left + s.right) / 2, gateMid: (p.left + p.right) / 2, inside: s.left >= p.left && s.right <= p.right };
+        });
+        assert(side === 'right' ? g.mid > g.gateMid : g.mid < g.gateMid, `${lang}: the creature should be on the ${side} (${JSON.stringify(g)})`);
+        assert(g.inside, `${lang}: the creature should stay within the panel's width`);
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  await test('themes: fail-open — a painting error shows the default look and everything keeps working; missing theme files take away only the themes', async () => {
+    // 1) painting throws
+    {
+      const { ctx, page, server, errors } = await openHome(browser, { query: '?theme=light' });
+      try {
+        await gotoEnd(page);
+        await untilPanel(page, true);
+        await page.evaluate(() => { window.__xodThemes.resolve = () => { throw new Error('boom'); }; });
+        await page.evaluate(() => window.__xod.set({ theme: 'neon' }));
+        await sleep(150);
+        const got = await page.evaluate(() => {
+          const root = document.getElementById('xod-root');
+          return { attr: root.getAttribute('data-theme'), extra: document.querySelectorAll('.xod-deco, .xod-scene').length, set: [...root.style].filter((n) => n !== '--xod-left' && n !== '--xod-width'), bg: getComputedStyle(document.getElementById('xod-chip')).backgroundColor };
+        });
+        eq(got, { attr: 'default', extra: 0, set: [], bg: 'rgb(255, 255, 255)' }, 'after a painting error');
+        await page.click('#xod-more');
+        await until(page, () => window.__mock.info().items >= 40);
+        eq(cursorReqs(server).length, 1, 'the button still releases one page');
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+    // 2) themes.js and scenes.js are missing
+    {
+      const { ctx, page, server, errors } = await openHome(browser, { noThemes: true, settings: { theme: 'neon' } });
+      try {
+        await gotoEnd(page);
+        await untilPanel(page, true);
+        eq(await page.evaluate(() => [typeof window.__xodThemes, document.querySelectorAll('.xod-swatch').length, document.querySelectorAll('.xod-deco, .xod-scene').length, document.getElementById('xod-root').getAttribute('data-theme')]), ['undefined', 0, 0, null], 'without the theme files');
+        await page.click('#xod-gate-settings');
+        assert(await page.evaluate(() => document.getElementById('xod-themes') === null), 'no picker without the theme files');
+        await page.click('#xod-close');
+        await page.click('#xod-more');
+        await until(page, () => window.__mock.info().items >= 40);
+        eq(cursorReqs(server).length, 1, 'the button still releases one page');
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+    // 3) only scenes.js is missing: colours and shapes still work, there is just nothing to draw
+    {
+      const { ctx, page, errors } = await openHome(browser, { noScenes: true, settings: { theme: 'sand' }, query: '?theme=light' });
+      try {
+        await gotoEnd(page);
+        await untilPanel(page, true);
+        const got = await page.evaluate(() => [typeof window.__xodScenes, document.querySelectorAll('.xod-deco, .xod-scene').length, getComputedStyle(document.getElementById('xod-gate')).backgroundColor, document.querySelectorAll('.xod-swatch').length]);
+        eq(got, ['undefined', 0, hexRgb(THEMES.get('sand').light.bg), THEME_IDS.length], 'without scenes.js');
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  await test('themes: texts and decorations fit a 320px phone in every theme and every language — panel, picker, room above the last post', async () => {
+    const { ctx, page, errors } = await openHome(browser, { mobile: true, viewport: { width: 320, height: 700 } });
+    try {
+      await gotoEnd(page);
+      for (const id of THEME_IDS) {
+        await page.evaluate((t) => window.__xod.set({ theme: t }), id);
+        for (const code of Object.keys(LOCALES)) {
+          await page.evaluate((c) => window.__xod.set({ lang: c }), code);
+          await sleep(60);
+          await page.evaluate(() => document.getElementById('xod-sheet').classList.add('xod-open'));
+          const got = await page.evaluate(() => {
+            const rect = (el) => el.getBoundingClientRect();
+            const gate = rect(document.getElementById('xod-gate'));
+            const sheet = rect(document.getElementById('xod-sheet'));
+            const clipped = (el) => el.scrollWidth > el.clientWidth + 1;
+            const scenes = [...document.querySelectorAll('.xod-scene[data-place="top"], .xod-scene[data-place="peek"]')].map((s) => rect(s));
+            const swatches = [...document.querySelectorAll('.xod-swatch')];
+            return {
+              panelInside: gate.left >= 0 && gate.right <= innerWidth,
+              panelClipped: [document.getElementById('xod-more'), document.querySelector('#xod-gate .xod-hint'), document.querySelector('#xod-gate .xod-title')].some(clipped),
+              sideways: document.documentElement.scrollWidth > innerWidth,
+              room: innerHeight - gate.top,                                                  // how far up from the bottom of the screen the panel reaches
+              spacer: document.getElementById('xod-spacer').offsetHeight,                    // the room kept free under the last post
+              scenesInside: scenes.every((s) => s.left >= 0 && s.right <= innerWidth),
+              peekRoom: document.querySelector('.xod-scene[data-place="peek"]') ? innerHeight - document.querySelector('.xod-scene[data-place="peek"]').getBoundingClientRect().top : 0,
+              namesClipped: swatches.some((b) => clipped(b.querySelector('.xod-sw-name'))),
+              swatchesInside: swatches.every((b) => { const r = rect(b); return r.left >= sheet.left - 1 && r.right <= sheet.right + 1; }),
+              sheetInside: sheet.left >= -1 && sheet.right <= innerWidth + 1,
+            };
+          });
+          await page.evaluate(() => document.getElementById('xod-sheet').classList.remove('xod-open'));
+          const at = `${id}/${code}`;
+          assert(got.panelInside && !got.panelClipped && !got.sideways, `${at}: the panel does not fit at 320px: ${JSON.stringify(got)}`);
+          assert(got.room <= got.spacer, `${at}: the panel reaches ${Math.round(got.room)}px up from the bottom of the screen, more than the ${got.spacer}px kept free under the last post`);
+          assert(got.peekRoom <= got.spacer, `${at}: the creature on the panel's edge reaches ${Math.round(got.peekRoom)}px up, more than the ${got.spacer}px kept free under the last post`);
+          assert(got.scenesInside, `${at}: a scene leaves the screen`);
+          assert(!got.namesClipped && got.swatchesInside && got.sheetInside, `${at}: the theme picker does not fit at 320px: ${JSON.stringify(got)}`);
+        }
+      }
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  /* ───────── themes: the person's own, in the page ───────── */
+
+  const shown = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
+  const stored = (page, key) => page.evaluate((k) => { const v = localStorage.getItem(k); return v === null ? null : JSON.parse(v); }, key);
+  const pickerOf = (page) => page.evaluate(() => {
+    const sw = [...document.querySelectorAll('.xod-swatch')];
+    return { ids: sw.map((b) => b.dataset.theme), names: sw.map((b) => b.querySelector('.xod-sw-name').textContent), checked: sw.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.theme) };
+  });
+  const ownCode = (over = {}) => JSON.stringify({ ...ownBase(), ...over });
+  const reloadReady = async (page) => {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__xod && window.__xod.state().ready, null, { timeout: 8000 });
+    await sleep(300);
+  };
+  const codeSays = (page) => page.evaluate(() => [document.getElementById('xod-code-msg').textContent, document.getElementById('xod-code-msg').classList.contains('xod-bad')]);
+  const importCode = async (page, text) => { await page.fill('#xod-code', text); await page.click('#xod-code-add'); await sleep(120); };
+
+  await test('themes: my themes, import — pasted code or a chosen file is checked, a refusal says why, an accepted theme is chosen at once, listed after the built-in ones and kept after a reload', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      await page.click('#xod-gear');
+      await page.click('#xod-th-import');
+      eq([await shown(page, '#xod-studio'), await shown(page, '#xod-lang'), await shown(page, '#xod-themes'), await shown(page, '#xod-code')], [true, false, false, true], 'the import panel replaces the settings');
+      eq(await page.evaluate(() => { const c = document.getElementById('xod-code'); return [document.activeElement.className, c.readOnly, c.value, document.querySelector('.xod-st-title').textContent, document.getElementById('xod-studio').getAttribute('aria-label')]; }),
+        ['xod-st-title', false, '', LOCALES.en.thImport, LOCALES.en.thImport], 'it opens empty, with the focus on its title');
+      eq([await shown(page, '#xod-code-pick'), await shown(page, '#xod-code-add'), await shown(page, '#xod-code-copy'), await shown(page, '#xod-code-save'), await shown(page, '#xod-code-back')], [true, true, false, false, true], 'the buttons of the import panel');
+
+      await importCode(page, '');
+      eq(await codeSays(page), [LOCALES.en.codeEmpty, true], 'nothing to read');
+      await importCode(page, 'not json');
+      eq(await codeSays(page), [LOCALES.en.codeJson, true], 'not JSON');
+      await importCode(page, 'x'.repeat(THEMES.CODE_MAX + 1));
+      eq(await codeSays(page), [LOCALES.en.codeBig, true], 'too long');
+      await importCode(page, ownCode({ light: { ...ownBase().light, fg: '#cccccc' } }));
+      let says = await codeSays(page);
+      assert(says[0].startsWith(LOCALES.en.codeBad) && /hard to read/.test(says[0]) && says[1], `an unreadable theme is refused with the reason: ${says[0]}`);
+      await importCode(page, ownCode({ name: '<img src=x onerror=alert(1)>' }));
+      says = await codeSays(page);
+      assert(says[0].startsWith(LOCALES.en.codeBad) && says[1], `markup in a name is refused: ${says[0]}`);
+      await page.fill('#xod-code', 'x');
+      eq(await codeSays(page), ['', false], 'the message goes as soon as the text is changed');
+      eq([await stored(page, 'xod-themes'), (await pickerOf(page)).ids, await shown(page, '#xod-studio')], [null, THEME_IDS, true], 'refused: nothing is kept, the panel stays for another try');
+
+      // accepted
+      await importCode(page, ownCode());
+      eq([await shown(page, '#xod-studio'), await shown(page, '#xod-themes')], [false, true], 'accepted: back to the settings');
+      let p = await pickerOf(page);
+      eq([p.ids, p.checked, p.names[p.names.length - 1]], [[...THEME_IDS, 'mine'], ['mine'], 'Mine'], 'listed after the built-in themes, and chosen at once');
+      eq(await page.textContent('#xod-th-msg'), LOCALES.en.codeAdded, 'the person is told');
+      const kept = await stored(page, 'xod-themes');
+      eq([kept.v, kept.list.map((t) => t.id), (await stored(page, 'xod-settings')).theme], [1, ['mine'], 'mine'], 'kept under its own key; the settings name it');
+      eq(await page.evaluate(() => [window.__xod.theme().id, getComputedStyle(document.getElementById('xod-switch')).backgroundColor, document.getElementById('xod-root').getAttribute('data-theme')]), ['mine', hexRgb('#aa2255'), 'mine'], 'painted at once');
+
+      // the same code again is a second theme with a free id
+      await page.click('#xod-th-import');
+      await importCode(page, ownCode());
+      p = await pickerOf(page);
+      eq([p.ids.slice(-2), p.names.slice(-2), p.checked], [['mine', 'mine-2'], ['Mine', 'Mine'], ['mine-2']], 'the same code again');
+
+      // a file: read into the box and checked the same way
+      await page.click('#xod-th-import');
+      await page.setInputFiles('#xod-code-file', { name: 'filed.json', mimeType: 'application/json', buffer: Buffer.from(ownCode({ id: 'filed', name: 'Filed' })) });
+      await sleep(400);
+      eq((await pickerOf(page)).ids.slice(-1), ['filed'], 'a chosen file');
+      await page.click('#xod-th-import');
+      await page.setInputFiles('#xod-code-file', { name: 'big.json', mimeType: 'application/json', buffer: Buffer.alloc(70 * 1024, 32) });
+      await sleep(300);
+      eq([await page.inputValue('#xod-code'), await codeSays(page)], ['', [LOCALES.en.codeBig, true]], 'a file that is too big is not even read');
+      await page.setInputFiles('#xod-code-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('MZ\u0000\u0001 not a theme') });
+      await sleep(300);
+      eq(await codeSays(page), [LOCALES.en.codeJson, true], 'a file that is not a theme');
+      await page.click('#xod-code-back');
+      eq(await page.evaluate(() => [document.activeElement.id, document.getElementById('xod-studio').hidden, document.getElementById('xod-lang').hidden]), ['xod-th-import', true, false], 'Cancel: back to the settings, the focus on the button that opened the panel');
+
+      await reloadReady(page);
+      eq(await page.evaluate(() => [window.__xod.custom().map((t) => t.id), window.__xod.theme().id]), [['mine', 'mine-2', 'filed'], 'filed'], 'kept after a reload');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes, export — the chosen theme as a code that is copied or saved as a file, and that imports again as a theme that looks the same', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light', settings: { theme: 'neon' } });
+    try {
+      await page.click('#xod-gear');
+      await page.click('#xod-th-export');
+      const want = THEMES.exportCode(THEMES.get('neon'));
+      eq(await page.evaluate(() => { const c = document.getElementById('xod-code'); return [c.readOnly, c.value, document.getElementById('xod-studio').getAttribute('aria-label'), document.getElementById('xod-code-copy').textContent]; }),
+        [true, want, LOCALES.en.thExport, LOCALES.en.copy], 'the code of the chosen theme, read only');
+      eq([await shown(page, '#xod-code-pick'), await shown(page, '#xod-code-add'), await shown(page, '#xod-code-copy'), await shown(page, '#xod-code-save'), await shown(page, '#xod-code-back')], [false, false, true, true, true], 'the buttons of the export panel');
+      eq(await page.textContent('#xod-code-back'), LOCALES.en.close, 'the way out is called Close');
+      await page.click('#xod-code-copy');
+      eq(await page.evaluate(() => navigator.clipboard.readText()), want, 'copied');
+      eq(await page.textContent('#xod-code-copy'), LOCALES.en.copied, 'the button says so');
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#xod-code-save')]);
+      eq(dl.suggestedFilename(), 'neon.json', 'the file name');
+      eq(fs.readFileSync(await dl.path(), 'utf8'), want, 'the file holds the same text');
+      eq(await page.evaluate(() => document.querySelectorAll('#xod-root a').length), 0, 'the link that starts the download is not left behind');
+      await sleep(1700);
+      eq(await page.textContent('#xod-code-copy'), LOCALES.en.copy, 'the copy button is itself again');
+      await page.click('#xod-code-back');
+      eq(await page.evaluate(() => [document.activeElement.id, document.getElementById('xod-studio').hidden]), ['xod-th-export', true], 'back to the settings, the focus on the button');
+
+      // a built-in theme that is chosen again and again exports the same; one of mine exports with its own id
+      const look = () => page.evaluate(() => document.getElementById('xod-root').style.cssText);
+      const neonLook = await look();
+      await page.click('#xod-th-import');
+      await importCode(page, want);
+      const p = await pickerOf(page);
+      eq([p.ids.slice(-1), p.names.slice(-1), p.checked], [['neon-2'], ['Neon'], ['neon-2']], 'the code comes back as a theme of its own');
+      eq(await look(), neonLook, 'and it looks the same as the one it was made from');
+      await page.click('#xod-th-export');
+      eq(JSON.parse(await page.inputValue('#xod-code')).id, 'neon-2', 'one of mine exports with its own id');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes, the editor — starts as a copy of the chosen theme, shows every change at once, refuses a theme that is hard to read, saves, saves as new, changes in place, deletes', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=dark', settings: { theme: 'sand' } });
+    try {
+      await spyAnimate(page);
+      await page.click('#xod-gear');
+      await page.click('#xod-th-custom');
+      await sleep(150);
+      const sand = THEMES.get('sand');
+      const keys = THEMES.COLOR_KEYS;
+      const info = () => page.evaluate(() => {
+        const cs = (sel) => getComputedStyle(document.querySelector(sel));
+        const val = (id) => document.getElementById(id).value;
+        const studio = window.__xod.studio();
+        const scene = document.querySelector('#xod-prev .xod-scene');
+        const on = (id) => document.getElementById(id).getClientRects().length > 0;
+        return {
+          view: studio.view, editId: studio.editId, shade: studio.shade, name: val('xod-ed-name'),
+          fields: ['mode', 'radius', 'shadow', 'pattern', 'scene', 'enter'].map((k) => val(`xod-ed-${k}`)),
+          shadeBox: document.querySelector('.xod-seg-box').getClientRects().length > 0,
+          pressed: [...document.querySelectorAll('.xod-seg')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.shade),
+          pickers: ['bg', 'fg', 'muted', 'border', 'soft', 'accent', 'accentFg'].map((k) => val(`xod-c-${k}`)),
+          hexes: [...document.querySelectorAll('.xod-hex')].map((i) => i.value),
+          prev: { bg: cs('#xod-prev').backgroundColor, title: cs('#xod-prev .xod-title').color, btn: cs('#xod-prev .xod-pbtn').backgroundColor, deco: document.querySelectorAll('#xod-prev .xod-deco svg').length, scene: scene ? scene.dataset.place : null, peek: document.getElementById('xod-prev-wrap').classList.contains('xod-has-peek') },
+          read: [document.querySelector('#xod-ed-read .xod-label').textContent, [...document.querySelectorAll('.xod-read li')].map((li) => li.textContent)],
+          saveOff: document.getElementById('xod-ed-save').disabled, msg: document.getElementById('xod-ed-msg').textContent,
+          buttons: ['xod-ed-save', 'xod-ed-copy', 'xod-ed-delete', 'xod-ed-cancel'].map(on),
+        };
+      });
+
+      // what the editor starts with
+      let g = await info();
+      eq([g.view, g.editId, g.shade, g.name], ['edit', null, 'dark', 'Sand 2'], 'a new theme that starts as a copy of the chosen one, in the shade X is in');
+      eq(g.fields, ['auto', 'round', 'soft', 'waves', 'buddy', 'pop'], 'the fields of Sand');
+      eq([g.shadeBox, g.pressed, g.hexes, g.pickers], [true, ['dark'], keys.map((k) => sand.dark[k]), keys.map((k) => sand.dark[k])], 'the dark palette, in the colour pickers and in the hex fields');
+      eq(g.prev, { bg: hexRgb(sand.dark.bg), title: hexRgb(sand.dark.fg), btn: hexRgb(sand.dark.accent), deco: 1, scene: 'peek', peek: true }, 'the preview is painted with the working copy, pattern and creature included');
+      eq([g.read, g.saveOff, g.msg, g.buttons], [[`${LOCALES.en.edRead} ✓`, []], false, '', [true, false, false, true]], 'easy to read: nothing listed, Save is on; a new theme has Save and Cancel only');
+      eq(await page.evaluate(() => [...document.querySelectorAll('#xod-studio label[for]')].filter((l) => !document.getElementById(l.getAttribute('for'))).length), 0, 'every label points at its field');
+      eq(await page.evaluate(() => [document.getElementById('xod-prev-wrap').getAttribute('aria-hidden'), document.querySelector('.xod-hex').getAttribute('aria-label'), document.getElementById('xod-studio').getAttribute('role')]), ['true', `${LOCALES.en.c_bg} #rrggbb`, 'group'], 'the preview is only for the eyes; the fields are named');
+
+      // every change shows at once; a colour that makes the text hard to read stops the saving
+      await page.fill('#xod-c-bg', '#ff0000');
+      await sleep(80);
+      g = await info();
+      eq([g.hexes[0], g.pickers[0], g.prev.bg], ['#ff0000', '#ff0000', 'rgb(255, 0, 0)'], 'the colour reaches the hex field and the preview');
+      eq([g.read[0], g.saveOff, g.msg], [LOCALES.en.edRead, true, LOCALES.en.edReadBad], 'hard to read: the list is open, Save is off, and the reason is said');
+      assert(g.read[1].some((t) => t.startsWith(`✕ ${LOCALES.en.o_dark} · ${LOCALES.en.c_fg} · ${LOCALES.en.c_bg} `) && /\d+\.\d \/ \d/.test(t)), `a line for the text on the background: ${JSON.stringify(g.read[1])}`);
+      await page.evaluate(() => document.getElementById('xod-ed-save').click());
+      await sleep(100);
+      eq([await stored(page, 'xod-themes'), await shown(page, '#xod-studio')], [null, true], 'a click on the switched-off Save does nothing');
+      await page.fill('.xod-hex[data-color="bg"]', 'zz');
+      eq(await page.evaluate(() => [document.querySelector('.xod-hex[data-color="bg"]').getAttribute('aria-invalid'), document.getElementById('xod-c-bg').value]), ['true', '#ff0000'], 'half typed: marked, and the colour in use stays');
+      await page.fill('.xod-hex[data-color="bg"]', '221b13');                                   // no # needed
+      await sleep(80);
+      g = await info();
+      eq([g.pickers[0], g.prev.bg, g.read[0], g.saveOff], [sand.dark.bg, hexRgb(sand.dark.bg), `${LOCALES.en.edRead} ✓`, false], 'typed hex code: readable again');
+      await page.fill('.xod-hex[data-color="fg"]', '#fa0');
+      await sleep(60);
+      eq((await info()).pickers[1], '#ffaa00', 'a short hex code is written out in full');
+      await page.fill('.xod-hex[data-color="fg"]', '#12');
+      await page.focus('#xod-ed-name');
+      eq(await page.inputValue('.xod-hex[data-color="fg"]'), '#ffaa00', 'leaving a half typed field puts the colour in use back');
+      await page.fill('#xod-c-fg', sand.dark.fg);
+
+      // modes and shades
+      await page.selectOption('#xod-ed-mode', 'light');
+      g = await info();
+      eq([g.shade, g.shadeBox, g.hexes, g.prev.bg], ['light', false, keys.map((k) => sand.light[k]), hexRgb(sand.light.bg)], 'one palette on show: the light one');
+      await page.selectOption('#xod-ed-mode', 'auto');
+      g = await info();
+      eq([g.shade, g.shadeBox], ['light', true], 'both again; the shade that was shown is kept');
+      await page.click('.xod-seg[data-shade="dark"]');
+      g = await info();
+      eq([g.shade, g.pressed, g.hexes[0], g.prev.bg], ['dark', ['dark'], sand.dark.bg, hexRgb(sand.dark.bg)], 'the shade switch');
+
+      // pattern, scene, corners, shadow, entrance
+      const draft = () => page.evaluate(() => window.__xod.studio().draft);
+      await page.selectOption('#xod-ed-pattern', 'stars');
+      eq((await draft()).pattern, { type: 'stars', color: 'muted', opacity: 0.09, scale: 1.4 }, 'another pattern keeps the strength and the size');
+      await page.selectOption('#xod-ed-pattern', 'none');
+      g = await info();
+      eq([g.prev.deco, g.fields[3], (await draft()).pattern], [0, 'none', null], 'no pattern');
+      await page.selectOption('#xod-ed-pattern', 'waves');
+      eq([(await draft()).pattern, (await info()).prev.deco], [{ type: 'waves', color: 'muted', opacity: 0.09, scale: 1.4 }, 1], 'switched off and on again: its settings come back');
+      await page.selectOption('#xod-ed-scene', 'none');
+      g = await info();
+      eq([g.prev.scene, g.prev.peek], [null, false], 'no scene: nothing on the preview, no room kept for a creature');
+      await page.selectOption('#xod-ed-scene', 'hourglass');
+      eq([(await info()).prev.scene, (await info()).prev.peek], ['top', false], 'the hourglass sits on top');
+      await page.selectOption('#xod-ed-scene', 'burst');
+      eq((await info()).prev.scene, 'overlay', 'the confetti');
+      await page.selectOption('#xod-ed-radius', 'sharp');
+      await page.selectOption('#xod-ed-shadow', 'glow');
+      const vars = THEMES.resolve(THEMES.themeOf(await draft()), true).vars;
+      eq(await page.evaluate(() => getComputedStyle(document.getElementById('xod-prev')).borderTopLeftRadius), vars['--xod-r-panel'], 'the corners of the preview are the ones the theme will paint');
+      assert(await page.evaluate(() => getComputedStyle(document.getElementById('xod-prev')).boxShadow !== 'none'), 'a glow around the preview');
+      await page.selectOption('#xod-ed-shadow', 'none');
+      eq(await page.evaluate(() => getComputedStyle(document.getElementById('xod-prev')).boxShadow), 'none', 'no shadow');
+      await page.evaluate(() => { window.__anims = []; });
+      await page.selectOption('#xod-ed-enter', 'rise');
+      const anims = await page.evaluate(() => window.__anims.filter((a) => a.id === 'xod-prev'));
+      assert(anims.length === 1 && !JSON.stringify(anims[0].kf).includes('translateX') && JSON.stringify(anims[0].kf).includes('translateY'), `the preview plays the entrance, without the centring of the real panel: ${JSON.stringify(anims)}`);
+      await page.selectOption('#xod-ed-enter', 'none');
+      eq(await page.evaluate(() => window.__anims.filter((a) => a.id === 'xod-prev').length), 1, 'no motion: nothing plays');
+
+      // the name
+      await page.fill('#xod-ed-name', '');
+      eq([(await info()).saveOff, await page.getAttribute('#xod-ed-name', 'aria-invalid')], [true, 'true'], 'no name: no saving');
+      await page.fill('#xod-ed-name', 'Zed<>\u202e');
+      eq(await page.inputValue('#xod-ed-name'), 'Zed', 'what a name may not hold is taken out as it is typed');
+
+      // save: a new theme, chosen
+      await page.click('#xod-ed-save');
+      await sleep(250);
+      eq(await page.evaluate(() => [document.getElementById('xod-studio').hidden, window.__xod.custom().map((t) => [t.id, t.name]), window.__xod.theme().id, document.getElementById('xod-root').getAttribute('data-theme')]), [true, [['zed', 'Zed']], 'zed', 'zed'], 'saved: back to the settings, the new theme chosen');
+      let list = (await stored(page, 'xod-themes')).list;
+      assert(THEMES.validate(list[0], { strict: true }).ok && !('author' in list[0]) && !('license' in list[0]), `what is kept is a valid theme without the author of the one it was copied from: ${JSON.stringify(list[0]).slice(0, 200)}`);
+      eq([list[0].radius, list[0].shadow, list[0].scene, list[0].pattern, list[0].motion], ['sharp', 'none', { type: 'burst', color: 'accent', speed: 1 }, { type: 'waves', color: 'muted', opacity: 0.09, scale: 1.4 }, { enter: 'none' }], 'every field that was changed');
+      eq(await page.evaluate(() => getComputedStyle(document.getElementById('xod-chip')).backgroundColor), hexRgb(sand.dark.bg), 'the chip wears it');
+
+      // one of mine: changed in place, saved as a new one, deleted
+      await page.click('#xod-th-custom');
+      g = await info();
+      eq([g.editId, g.name, g.buttons], ['zed', 'Zed', [true, true, true, true]], 'one of mine: changed in place; Save as new and Delete are there');
+      await page.fill('#xod-c-accent', '#66ccff');
+      await page.click('#xod-ed-save');
+      await sleep(250);
+      list = (await stored(page, 'xod-themes')).list;
+      eq([list.map((t) => t.id), list[0].dark.accent], [['zed'], '#66ccff'], 'saved over the same theme');
+      eq(await page.evaluate(() => getComputedStyle(document.getElementById('xod-switch')).backgroundColor), hexRgb('#66ccff'), 'painted again at once');
+      await page.click('#xod-th-custom');
+      await page.click('#xod-ed-copy');
+      await sleep(250);
+      list = (await stored(page, 'xod-themes')).list;
+      eq([list.map((t) => [t.id, t.name]), (await stored(page, 'xod-settings')).theme], [[['zed', 'Zed'], ['zed-2', 'Zed 2']], 'zed-2'], 'saved as new: the name is made different, the copy is chosen');
+
+      await page.click('#xod-th-custom');
+      await page.click('#xod-ed-delete');
+      eq([await page.textContent('#xod-ed-delete'), await page.evaluate(() => window.__xod.custom().length)], [LOCALES.en.edDeleteSure, 2], 'the first press only asks');
+      await page.fill('#xod-ed-name', 'Zed 2b');
+      eq(await page.textContent('#xod-ed-delete'), LOCALES.en.edDelete, 'changing anything takes the question back');
+      await page.click('#xod-ed-delete');
+      await sleep(4300);
+      eq([await page.textContent('#xod-ed-delete'), await page.evaluate(() => window.__xod.custom().length)], [LOCALES.en.edDelete, 2], 'the question lapses after a few seconds');
+      await page.click('#xod-ed-delete');
+      await page.click('#xod-ed-delete');
+      await sleep(250);
+      p = await pickerOf(page);
+      eq([p.ids, p.checked, (await stored(page, 'xod-themes')).list.map((t) => t.id), (await stored(page, 'xod-settings')).theme], [[...THEME_IDS, 'zed'], ['default'], ['zed'], 'default'], 'deleted: the default theme is chosen again');
+
+      // cancel, and a working copy that survives closing the sheet
+      await page.click('#xod-th-custom');
+      await page.fill('#xod-ed-name', 'Draft one');
+      await page.click('#xod-close');
+      await page.click('#xod-gear');
+      g = await info();
+      eq([g.view, g.name], ['edit', 'Draft one'], 'closing the sheet keeps the working copy');
+      await page.click('#xod-ed-cancel');
+      eq(await page.evaluate(() => [window.__xod.studio(), document.getElementById('xod-studio').hidden, window.__xod.custom().map((t) => t.id), document.activeElement.id]), [null, true, ['zed'], 'xod-th-custom'], 'cancel: nothing is saved, the focus goes back to the button');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes keep to the limit of 12 — import, Customize and Save as new say so instead of adding a 13th, and a stored list that is longer is cut', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      const twelve = Array.from({ length: 12 }, (_, i) => ({ ...ownBase(), id: `t${i}`, name: `T${i}` }));
+      const more = Array.from({ length: 8 }, (_, i) => ({ ...ownBase(), id: `x${i}`, name: `X${i}` }));
+      await page.evaluate((v) => localStorage.setItem('xod-themes', v), JSON.stringify({ v: 1, list: [...twelve, ...more] }));
+      await reloadReady(page);
+      eq((await pickerOf(page)).ids, [...THEME_IDS, ...twelve.map((t) => t.id)], 'a stored list that is too long is cut to the limit');
+      const full = LOCALES.en.codeFull.replace('{n}', '12');
+      await page.click('#xod-gear');
+      await page.click('#xod-th-import');
+      await importCode(page, ownCode());
+      eq(await codeSays(page), [full, true], 'import: the limit is named');
+      await page.click('#xod-code-back');
+      await page.click('#xod-th-custom');                                                        // a copy of a built-in theme would be the 13th
+      eq(await page.evaluate(() => [document.getElementById('xod-ed-save').disabled, document.getElementById('xod-ed-msg').textContent]), [true, full], 'a copy of a built-in theme cannot be saved');
+      await page.click('#xod-ed-cancel');
+      await page.click('.xod-swatch[data-theme="t3"]');
+      await page.click('#xod-th-custom');
+      eq(await page.evaluate(() => [document.getElementById('xod-ed-save').disabled, document.getElementById('xod-ed-copy').disabled, document.getElementById('xod-ed-msg').textContent]), [false, true, ''], 'one of mine can be changed in place but not copied');
+      await page.click('#xod-ed-delete');
+      await page.click('#xod-ed-delete');
+      await sleep(250);
+      eq([(await pickerOf(page)).ids.length, (await stored(page, 'xod-themes')).list.length], [THEME_IDS.length + 11, 11], 'one deleted: eleven are kept');
+      await page.click('#xod-th-import');
+      await importCode(page, ownCode());
+      eq([(await pickerOf(page)).ids.slice(-1), (await stored(page, 'xod-themes')).list.length], [['mine'], 12], 'there is room again');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes — when the browser has no room to keep them nothing changes, the person is told, and it works again once there is room', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      const fillUp = () => page.evaluate(() => {
+        const fill = (n) => { for (let i = 0; i < 40; i++) { try { localStorage.setItem(`pad-${n}-${i}`, 'x'.repeat(n)); } catch (e) { return; } } };
+        for (const n of [1e6, 1e5, 1e4, 1e3, 100, 10, 1]) fill(n);
+        try { localStorage.setItem('probe', 'x'.repeat(2000)); localStorage.removeItem('probe'); return false; } catch (e) { return true; }
+      });
+      const makeRoom = () => page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('pad-')) localStorage.removeItem(k); });
+      assert(await fillUp(), 'the test could not fill the storage');
+      await page.click('#xod-gear');
+      await page.click('#xod-th-import');
+      await importCode(page, ownCode());
+      eq(await codeSays(page), [LOCALES.en.storeFail, true], 'import: told that it could not be kept');
+      eq(await page.evaluate(() => [window.__xod.custom().length, window.__xod.theme().id, document.getElementById('xod-studio').hidden, localStorage.getItem('xod-themes')]), [0, 'default', false, null], 'nothing changed; the panel is still there');
+      await page.click('#xod-code-back');
+      await page.click('#xod-th-custom');
+      await page.fill('#xod-ed-name', 'Mine');
+      await page.click('#xod-ed-save');
+      await sleep(200);
+      eq(await page.evaluate(() => [document.getElementById('xod-ed-msg').textContent, document.getElementById('xod-ed-save').disabled, window.__xod.custom().length, window.__xod.theme().id]), [LOCALES.en.storeFail, false, 0, 'default'], 'the editor says so, keeps the working copy and the button is on again');
+      await makeRoom();
+      await page.click('#xod-ed-save');
+      await sleep(250);
+      eq(await page.evaluate(() => [window.__xod.custom().map((t) => t.id), window.__xod.theme().id]), [['mine'], 'mine'], 'with room it works');
+      // deleting needs a write too (it makes the data smaller, so a full storage cannot refuse it: the write is made to fail instead)
+      await page.evaluate(() => {
+        const set = Storage.prototype.setItem;
+        window.__mend = () => { Storage.prototype.setItem = set; };
+        Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('xod-')) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+      });
+      await page.click('#xod-th-custom');
+      await page.click('#xod-ed-delete');
+      await page.click('#xod-ed-delete');
+      await sleep(250);
+      eq(await page.evaluate(() => [document.getElementById('xod-ed-msg').textContent, document.getElementById('xod-ed-delete').textContent, window.__xod.custom().length, window.__xod.theme().id, document.getElementById('xod-studio').hidden]), [LOCALES.en.storeFail, LOCALES.en.edDelete, 1, 'mine', false], 'a delete that could not be kept changes nothing, and the question is asked again');
+      await page.evaluate(() => window.__mend());
+      await page.click('#xod-ed-delete');
+      await page.click('#xod-ed-delete');
+      await sleep(250);
+      eq(await page.evaluate(() => [window.__xod.custom().length, window.__xod.theme().id]), [0, 'default'], 'with room the delete works');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes — another tab follows: a theme made, changed or deleted here shows there at once; a theme chosen there that is gone here falls back to the default', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      const other = await ctx.newPage();
+      const errorsB = watchErrors(other);
+      await attach(other, { query: '?theme=light' });
+      const seen = (pg) => pg.evaluate(() => [window.__xod.custom().map((t) => t.id), window.__xod.theme().id, document.getElementById('xod-root').getAttribute('data-theme'), getComputedStyle(document.getElementById('xod-chip')).borderTopColor]);
+      await page.bringToFront();
+      await page.click('#xod-gear');
+      await page.click('#xod-th-import');
+      await importCode(page, ownCode());
+      await sleep(300);
+      eq((await seen(other)).slice(0, 3), [['mine'], 'mine', 'mine'], 'made here: it is there, and chosen');
+      eq((await pickerOf(other)).ids.slice(-1), ['mine'], 'and in the picker of the other tab');
+      // changed here (in place): the other tab paints the new colours
+      await page.click('#xod-th-custom');
+      await page.fill('#xod-c-accent', '#118833');
+      await page.click('#xod-ed-save');
+      await sleep(300);
+      eq(await other.evaluate(() => getComputedStyle(document.getElementById('xod-switch')).backgroundColor), hexRgb('#118833'), 'changed here: the other tab paints the new colour');
+      // chosen there: this tab follows
+      await other.evaluate(() => window.__xod.set({ theme: 'neon' }));
+      await sleep(300);
+      eq(await page.evaluate(() => window.__xod.theme().id), 'neon', 'chosen in the other tab: this one follows');
+      await other.evaluate(() => window.__xod.set({ theme: 'mine' }));
+      await sleep(300);
+      // the other tab has the editor open on it while it is deleted here
+      await other.bringToFront();
+      await other.click('#xod-gear');
+      await other.click('#xod-th-custom');
+      await other.fill('#xod-ed-name', 'Mine again');
+      await page.bringToFront();
+      await page.click('#xod-th-custom');
+      await page.click('#xod-ed-delete');
+      await page.click('#xod-ed-delete');
+      await sleep(300);
+      eq(await seen(other).then((s) => s.slice(0, 3)), [[], 'default', 'default'], 'deleted here: the other tab falls back to the default at once');
+      eq(await other.evaluate(() => [window.__xod.studio().view, document.getElementById('xod-ed-name').value]), ['edit', 'Mine again'], 'its editor is still open with the working copy');
+      await other.bringToFront();
+      await other.click('#xod-ed-save');
+      await sleep(300);
+      eq(await seen(page).then((s) => s.slice(0, 2)), [['mine-again'], 'mine-again'], 'saved there: a theme that is gone is made again, and this tab sees it');
+      noErrors(errors);
+      noErrors(errorsB);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes — a damaged or hostile stored list is cleaned when it is read, and a chosen theme of mine that arrives with slow storage is not lost', async () => {
+    const hostile = [
+      ['not JSON', 'not json'], ['not a list', '{"v":1,"list":"x"}'], ['rubbish in a list', '[null,5,"x",[],{}]'], ['very deep', '['.repeat(20000)], ['a number', '42'],
+    ];
+    for (const [label, raw] of hostile) {
+      const { ctx, page, errors } = await openHome(browser, { settings: { theme: 'ghost' } });
+      try {
+        await page.evaluate((v) => localStorage.setItem('xod-themes', v), raw);
+        await reloadReady(page);
+        eq(await page.evaluate(() => [window.__xod.custom(), window.__xod.theme().id, document.getElementById('xod-root').getAttribute('data-theme')]), [[], 'default', 'default'], `${label}: the default theme and no themes of mine`);
+        eq((await (async () => { await page.click('#xod-gear'); return pickerOf(page); })()).ids, THEME_IDS, `${label}: the picker shows the built-in themes only`);
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+    const { ctx, page, errors } = await openHome(browser, { settings: { theme: 'mine' } });
+    try {
+      const odd = JSON.parse('{"__proto__":{"polluted":1},"format":1,"id":"p","name":"P","mode":"light","light":{"bg":"#ffffff","fg":"#111111","muted":"#555555","border":"#cccccc","soft":"#eeeeee","accent":"#aa2255","accentFg":"#ffffff"}}');
+      const mixed = [ownBase(), { ...ownBase(), id: 'evil', name: '<img src=x onerror=window.__pwned=1>' }, { ...ownBase(), id: 'calm', name: 'Not calm' }, { ...ownBase(), id: 'mine', name: 'Twice' }, odd];
+      await page.evaluate((v) => localStorage.setItem('xod-themes', v), JSON.stringify({ v: 1, list: mixed }));
+      await reloadReady(page);
+      eq(await page.evaluate(() => [window.__xod.custom().map((t) => [t.id, t.name]), window.__xod.theme().id, window.__pwned === undefined, ({}).polluted === undefined, document.querySelectorAll('#xod-root img').length]),
+        [[['mine', 'Mine'], ['p', 'P']], 'mine', true, true, 0], 'the good entries stay, the damaged, repeated and built-in ones go; the saved choice of one of mine is kept');
+      await page.click('#xod-gear');
+      eq((await pickerOf(page)), { ids: [...THEME_IDS, 'mine', 'p'], names: [...THEME_IDS.map((id) => LOCALES.en[`theme_${id}`]), 'Mine', 'P'], checked: ['mine'] }, 'the picker');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+    // the settings and the themes arrive together, late: the chosen theme of mine must not be taken for an unknown one
+    const slow = await openHome(browser, { slowStorage: { ms: 1000, value: { enabled: true, lang: 'en', theme: 'mine' }, themes: { v: 1, list: [ownBase()] } }, query: '?theme=light' });
+    try {
+      await sleep(2200);
+      eq(await slow.page.evaluate(() => [window.__xod.theme().id, document.getElementById('xod-root').getAttribute('data-theme'), [...document.querySelectorAll('.xod-swatch')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.theme), getComputedStyle(document.getElementById('xod-switch')).backgroundColor]),
+        ['mine', 'mine', ['mine'], hexRgb('#aa2255')], 'a chosen theme of mine arrives with the settings and is shown');
+      noErrors(slow.errors);
+    } finally { await slow.ctx.close(); }
+  });
+
+  await test('themes: my themes — a theme of mine paints the chip, the panel, the button and the sheet from its palette in X\'s light, dim and dark, and when it is deleted the default look comes back with nothing left behind', async () => {
+    const duo = {
+      ...ownBase(), id: 'duo', name: 'Duo', mode: 'auto', radius: 'sharp', shadow: 'hard',
+      dark: { bg: '#101820', fg: '#f0f4f8', muted: '#b8c4d0', border: '#2c3a48', soft: '#18222c', accent: '#ffb347', accentFg: '#201400' },
+      pattern: { type: 'stars', color: 'accent', opacity: 0.12, scale: 1 }, scene: { type: 'burst', color: 'accent', speed: 1 }, motion: { enter: 'pop' },
+    };
+    const checked = THEMES.validate(duo, { strict: true });
+    assert(checked.ok, `the theme of the test is valid: ${checked.errors.join('; ')}`);
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      await gotoEnd(page);
+      await untilPanel(page, true);
+      await page.click('#xod-gate-settings');
+      await page.click('#xod-th-import');
+      await importCode(page, JSON.stringify(duo));
+      await page.click('#xod-close');
+      for (const x of ['light', 'dim', 'dark']) {
+        await page.evaluate((mode) => { window.__mock.setTheme(mode); window.__xod.tick(); }, x);
+        await sleep(80);
+        const dark = x !== 'light';
+        const want = THEMES.paletteOf(checked.theme, dark).colors;
+        const vars = THEMES.resolve(checked.theme, dark).vars;
+        const got = await page.evaluate(() => {
+          const cs = (sel) => getComputedStyle(document.querySelector(sel));
+          return {
+            chip: [cs('#xod-chip').backgroundColor, cs('#xod-chip').color, cs('#xod-chip').borderTopColor],
+            gate: [cs('#xod-gate').backgroundColor, cs('#xod-gate .xod-title').color, cs('#xod-gate .xod-hint').color],
+            button: [cs('#xod-more').backgroundColor, cs('#xod-more').color],
+            sheet: cs('#xod-sheet').backgroundColor,
+            radii: [cs('#xod-chip').borderTopLeftRadius, cs('#xod-gate').borderTopLeftRadius, cs('#xod-more').borderTopLeftRadius],
+            scheme: document.getElementById('xod-root').style.getPropertyValue('color-scheme'),
+            deco: document.querySelectorAll('#xod-gate .xod-deco svg').length, confetti: document.querySelectorAll('#xod-gate .xod-scene-burst .xod-bp').length,
+          };
+        });
+        const where = `my theme in a ${x} X`;
+        eq(got.chip, [hexRgb(want.bg), hexRgb(want.fg), hexRgb(want.border)], `${where}: the chip`);
+        eq(got.gate, [hexRgb(want.bg), hexRgb(want.fg), hexRgb(want.muted)], `${where}: the panel`);
+        eq(got.button, [hexRgb(want.accent), hexRgb(want.accentFg)], `${where}: the button`);
+        eq(got.sheet, hexRgb(want.bg), `${where}: the settings sheet`);
+        eq(got.radii, [vars['--xod-r-chip'], vars['--xod-r-panel'], vars['--xod-r-btn']], `${where}: the corners`);
+        eq([got.scheme, got.deco, got.confetti], [THEMES.resolve(checked.theme, dark).scheme, 1, 16], `${where}: colour scheme, pattern and scene`);
+      }
+      // deleted: the look of the extension itself, and nothing of the theme left on the page
+      await page.click('#xod-gate-settings');
+      await page.click('#xod-th-custom');
+      await page.click('#xod-ed-delete');
+      await page.click('#xod-ed-delete');
+      await sleep(300);
+      await page.click('#xod-close');
+      eq(await page.evaluate(() => {
+        const root = document.getElementById('xod-root');
+        const left = [...root.style].filter((p) => p !== '--xod-left' && p !== '--xod-width');          // those two place the panel; they are not the theme's
+        return [root.getAttribute('data-theme'), left, root.style.getPropertyValue('color-scheme'), document.querySelectorAll('#xod-gate .xod-deco, #xod-gate .xod-scene').length, window.__xod.custom().length];
+      }), ['default', [], '', 0, 0], 'the default look is back, with no custom property, pattern or scene left');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes — nothing in a theme code can load, run or show anything: markup and links are text only, unknown fields are dropped, and no request leaves the page', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      const requests = [];
+      page.on('request', (r) => requests.push(r.url()));
+      const hostile = {
+        ...ownBase(), id: 'link', name: 'http://evil.example/t', author: 'https://evil.example/me', license: 'javascript:alert(1)',
+        background: 'url(https://evil.example/b.png)', image: 'https://evil.example/i.png', onload: 'window.__pwned=1',
+        pattern: { type: 'dots', href: 'https://evil.example/p.png', image: 'url(https://evil.example/pp.png)' },
+        scene: { type: 'burst', script: 'window.__pwned=2' },
+      };
+      await page.click('#xod-gear');
+      await page.click('#xod-th-import');
+      await importCode(page, JSON.stringify(hostile));
+      await sleep(600);
+      const kept = JSON.stringify(await stored(page, 'xod-themes'));
+      for (const w of ['evil.example/b', 'evil.example/i', 'evil.example/p', 'onload', '__pwned', 'href', '"background"', '"image"', '"script"', 'url(']) assert(!kept.includes(w), `${w} was kept: ${kept}`);
+      eq(requests.filter((u) => /evil\.example/.test(u)), [], 'no request to the address in the code');
+      eq(await page.evaluate(() => [window.__pwned === undefined, document.querySelectorAll('#xod-root img, #xod-root link, #xod-root script, #xod-root iframe, #xod-root object, #xod-root embed, #xod-root [src], #xod-root [href]').length,
+        document.getElementById('xod-root').outerHTML.includes('evil.example/p'), document.getElementById('xod-root').style.cssText.includes('url(')]), [true, 0, false, false], 'nothing was created, run or loaded');
+      eq((await pickerOf(page)).names.slice(-1), ['http://evil.example/t'], 'the address in a name is only text');
+      // refused: markup and tricks with the direction of text in the visible fields
+      for (const [field, value] of [['name', '<b>bold</b>'], ['author', '<script>alert(1)</script>'], ['license', 'MIT\u202e'], ['name', 'a\u0000b'], ['id', 'Bad Id!'], ['id', '../../x']]) {
+        await page.click('#xod-th-import');
+        await importCode(page, ownCode({ id: 'other', [field]: value }));
+        const said = await codeSays(page);
+        assert(said[0].startsWith(LOCALES.en.codeBad) && said[1], `${field} ${JSON.stringify(value)} must be refused: ${said[0]}`);
+        await page.click('#xod-code-back');
+      }
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes — the toolbar, the import and export panels and the editor fit a 320px phone in every language, left to right and right to left, with the buttons inside the sheet and the save bar at the bottom', async () => {
+    const { ctx, page, errors } = await openHome(browser, { mobile: true, viewport: { width: 320, height: 568 }, settings: { theme: 'neon' } });
+    try {
+      const fit = () => page.evaluate(() => {
+        const sheet = document.getElementById('xod-sheet');
+        const sr = sheet.getBoundingClientRect();
+        const bad = [];
+        const clipped = (el) => el.scrollWidth > el.clientWidth + 1;
+        for (const el of sheet.querySelectorAll('button, input, select, textarea, label, .xod-msg, .xod-read li, .xod-st-title, .xod-st-hint')) {
+          if (el.getClientRects().length === 0) continue;                              // not on show
+          const r = el.getBoundingClientRect();
+          const name = el.id || el.className || el.tagName;
+          if (r.left < sr.left - 1 || r.right > sr.right + 1) bad.push(`${name} sticks out`);
+          if (el.matches('button, label, .xod-msg, .xod-read li, .xod-st-title, .xod-st-hint') && clipped(el)) bad.push(`${name} is clipped`);
+        }
+        if (sheet.scrollWidth > sheet.clientWidth + 1) bad.push('the sheet scrolls sideways');
+        if (document.documentElement.scrollWidth > innerWidth) bad.push('the page scrolls sideways');
+        if (sr.left < -1 || sr.right > innerWidth + 1) bad.push('the sheet leaves the screen');
+        return bad;
+      });
+      const click = (id) => page.evaluate((i) => document.getElementById(i).click(), id);
+      for (const code of Object.keys(LOCALES)) {
+        await page.evaluate((c) => window.__xod.set({ lang: c }), code);
+        await sleep(60);
+        await page.evaluate(() => document.getElementById('xod-sheet').classList.add('xod-open'));
+        eq(await fit(), [], `${code}: the settings with the toolbar`);
+        await click('xod-th-import');
+        await page.evaluate(() => { document.getElementById('xod-code').value = 'x'; document.getElementById('xod-code-add').click(); });
+        eq(await fit(), [], `${code}: the import panel with a message`);
+        await click('xod-code-back');
+        await click('xod-th-export');
+        eq(await fit(), [], `${code}: the export panel`);
+        await click('xod-code-back');
+        await click('xod-th-custom');
+        await page.fill('#xod-c-bg', '#ff0000');                                       // the readability list and the message are on show
+        const bar = await page.evaluate(() => {
+          const sheet = document.getElementById('xod-sheet').getBoundingClientRect();
+          const b = document.querySelector('.xod-st-bar').getBoundingClientRect();
+          return { gap: sheet.bottom - b.bottom, lines: document.querySelectorAll('.xod-read li').length, scrolls: document.getElementById('xod-sheet').scrollHeight > document.getElementById('xod-sheet').clientHeight };
+        });
+        eq(await fit(), [], `${code}: the editor`);
+        assert(bar.lines > 0 && bar.scrolls && bar.gap >= -2 && bar.gap <= 3, `${code}: the save bar is at the bottom of the sheet: ${JSON.stringify(bar)}`);
+        await click('xod-ed-cancel');
+        await page.evaluate(() => document.getElementById('xod-sheet').classList.remove('xod-open'));
+      }
+      // the preview stays in view on a tall screen, and scrolls away on a short one
+      const scrolled = () => page.evaluate(() => {
+        const sheet = document.getElementById('xod-sheet');
+        sheet.scrollTop = 250;
+        return document.getElementById('xod-prev-wrap').getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+      });
+      await page.evaluate(() => { window.__xod.set({ lang: 'en' }); document.getElementById('xod-sheet').classList.add('xod-open'); document.getElementById('xod-th-custom').click(); });
+      assert((await scrolled()) < -50, 'on a short screen the preview scrolls away with the fields');
+      await page.setViewportSize({ width: 412, height: 900 });
+      await sleep(200);
+      const tall = await scrolled();
+      assert(tall >= -1 && tall <= 12, `on a tall screen the preview stays at the top of the sheet: ${tall}`);
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
+  await test('themes: my themes, the editor — a field that gets the focus is never hidden behind the sticky preview or the save bar (Tab and Shift+Tab, a short phone and two tall ones)', async () => {
+    for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 720 }, { width: 412, height: 900 }]) {
+      const { ctx, page, errors } = await openHome(browser, { mobile: true, viewport: vp, settings: { theme: 'neon' } });
+      try {
+        await page.click('#xod-gear');
+        await page.click('#xod-th-custom');
+        await page.fill('#xod-c-bg', '#ff0000');                                   // the list of what is hard to read and the message make the bar taller
+        await sleep(150);
+        const probe = () => page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || !el.closest('#xod-studio')) return { left: true };
+          const sheet = document.getElementById('xod-sheet').getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          const wrap = document.getElementById('xod-prev-wrap');
+          const sticky = getComputedStyle(wrap).position === 'sticky';
+          const covers = [['the save bar', document.querySelector('.xod-st-bar')], ...(sticky ? [['the preview', wrap]] : [])];
+          const inBar = !!el.closest('.xod-st-bar');
+          const hidden = inBar ? [] : covers.filter(([, c]) => { const b = c.getBoundingClientRect(); return Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1; }).map(([n]) => n);
+          return { id: el.id || el.className || el.tagName, inBar, hidden, out: r.top < sheet.top - 1 || r.bottom > sheet.bottom + 1, sticky };
+        });
+        const walk = async (key, until) => {
+          const seen = [];
+          for (let i = 0; i < 70; i++) {
+            await page.keyboard.press(key);
+            await sleep(25);
+            const p = await probe();
+            if (p.left) break;
+            seen.push(p);
+            if (until(p)) break;
+          }
+          return seen;
+        };
+        await page.focus('#xod-ed-name');
+        const fwd = await walk('Tab', (p) => p.id === 'xod-ed-cancel');
+        const back = await walk('Shift+Tab', (p) => p.id === 'xod-ed-name');
+        const where = `${vp.width}x${vp.height}`;
+        assert(fwd.length >= 20 && back.length >= 20, `${where}: the walk visited ${fwd.length} / ${back.length} controls`);
+        eq([fwd.filter((p) => p.hidden.length || p.out), back.filter((p) => p.hidden.length || p.out)], [[], []], `${where}: no control is hidden when it gets the focus`);
+        eq(fwd[0].sticky, vp.height >= 700, `${where}: the preview is sticky only on a tall screen`);
+        noErrors(errors);
+      } finally { await ctx.close(); }
+    }
+  });
+
   /* ───────── layout and real input ───────── */
 
   await test('wheel (desktop): scrolling to the end shows the panel, last post readable above it, scrolling back is never blocked', async () => {
@@ -1692,7 +3420,8 @@ async function main() {
   /* ───────── the packaged extension, loaded into real Chromium, on a page with a strict CSP ───────── */
 
   // like X: scripts only with the page's own nonce or from X's CDN; nothing from chrome-extension://
-  const STRICT_CSP = "script-src 'nonce-xodTest' https://abs.twimg.com; object-src 'none'; base-uri 'self'";
+  // (styles too: the interface's own style sheet comes from the manifest, and a theme is painted through the style object only)
+  const STRICT_CSP = "script-src 'nonce-xodTest' https://abs.twimg.com; style-src 'nonce-xodTest'; object-src 'none'; base-uri 'self'";
 
   // reads the diagnostics text from the settings sheet of a packaged build (it has no test hooks)
   async function packagedDiag(page) {
@@ -1710,7 +3439,7 @@ async function main() {
   // full = also checks the settings (shared with other tabs, saved for new tabs)
   async function packagedRun(extDir, { full, via, injected }) {
     assert(fs.existsSync(path.join(extDir, 'manifest.json')), `${extDir}: run \`node tools/build.js\` first`);
-    for (const f of ['hook.js', 'content.js', 'i18n.js', 'content.css']) assert(fs.existsSync(path.join(extDir, f)), `${f} is not in the package`);
+    for (const f of ['hook.js', 'content.js', 'i18n.js', 'themes.js', 'scenes.js', 'content.css']) assert(fs.existsSync(path.join(extDir, f)), `${f} is not in the package`);
     assert(!fs.readFileSync(path.join(extDir, 'content.js'), 'utf8').includes('__XOD_TEST__'), 'test hooks were not stripped from the shipped build');
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'xod-profile-'));
     const ctx = await chromium.launchPersistentContext(userData, {
@@ -1746,6 +3475,44 @@ async function main() {
       assert(diag.includes(`injected: ${injected}`), `injected should be ${injected}:\n${diag.split('\n').slice(0, 5).join('\n')}`);
       assert(/page structure: main=1\/1 primaryColumn=1 tablists=\[2\/sel0\]/.test(diag), 'the diagnostics should describe the page structure');
 
+      // the themes in the shipped build, under the page's strict policy: the picker is there (the files load in the right
+      // order), a theme is chosen and painted, and the panel keeps working with it
+      await page.click('#xod-gate-settings');
+      eq(await page.evaluate(() => [...document.querySelectorAll('.xod-swatch')].map((b) => b.dataset.theme)), THEMES.ids(), 'the theme picker in the shipped build');
+      await page.click('.xod-swatch[data-theme="neon"]');
+      await sleep(300);
+      const neon = THEMES.get('neon').dark;
+      eq(await page.evaluate(() => {
+        const root = document.getElementById('xod-root');
+        return {
+          theme: root.getAttribute('data-theme'), scheme: root.style.getPropertyValue('color-scheme'),
+          gateBg: getComputedStyle(document.getElementById('xod-gate')).backgroundColor, buttonBg: getComputedStyle(document.getElementById('xod-more')).backgroundColor,
+          patterns: document.querySelectorAll('.xod-deco svg.xod-pattern').length, confetti: document.querySelectorAll('.xod-scene-burst .xod-bp').length,
+        };
+      }), { theme: 'neon', scheme: 'dark', gateBg: hexRgb(neon.bg), buttonBg: hexRgb(neon.accent), patterns: 1, confetti: 16 }, 'the neon theme in the shipped build');
+
+      // a theme of my own in the shipped build, under the same policy: imported, changed in the editor, saved, painted
+      // (all of it through the style object and the extension's own style sheet, so the policy has nothing to refuse)
+      const switchBg = () => page.evaluate(() => getComputedStyle(document.getElementById('xod-switch')).backgroundColor);
+      await page.click('#xod-th-import');
+      await page.fill('#xod-code', JSON.stringify({ ...ownBase(), id: 'pk', name: 'Pk' }));
+      await page.click('#xod-code-add');
+      await sleep(400);
+      eq([await page.getAttribute('#xod-root', 'data-theme'), await switchBg()], ['pk', hexRgb('#aa2255')], 'a theme of my own, imported in the shipped build');
+      await page.click('#xod-th-custom');
+      await sleep(200);
+      await page.fill('#xod-ed-name', 'Pk two');
+      await page.fill('#xod-c-accent', '#2255aa');
+      await sleep(100);
+      eq(await page.evaluate(() => [getComputedStyle(document.getElementById('xod-prev')).backgroundColor, getComputedStyle(document.querySelector('#xod-prev .xod-pbtn')).backgroundColor]),
+        [hexRgb(ownBase().light.bg), hexRgb('#2255aa')], 'the preview of the editor in the shipped build');
+      await page.click('#xod-ed-save');
+      await sleep(400);
+      eq([await page.getAttribute('#xod-root', 'data-theme'), await switchBg(), await page.evaluate(() => document.querySelector('.xod-swatch[data-theme="pk"] .xod-sw-name').textContent)],
+        ['pk', hexRgb('#2255aa'), 'Pk two'], 'changed in place and saved');
+      eq(await page.evaluate(() => localStorage.getItem('xod-themes')), null, 'the page storage must stay untouched by themes too');
+      await page.click('#xod-close');
+
       await page.click('#xod-more');
       await until(page, () => window.__mock.info().items >= 40, null, 6000);
       eq(cursorReqs(server).length, 1, 'requests after the press');
@@ -1758,8 +3525,32 @@ async function main() {
         await until(early, () => document.getElementById('xod-chip').dataset.state === 'on', null, 10000);
         await page.bringToFront();
 
+        // a theme of my own travels through chrome.storage like the settings: made, changed and deleted here, followed there
+        const otherBg = () => early.evaluate(() => getComputedStyle(document.getElementById('xod-switch')).backgroundColor);
+        eq([await early.getAttribute('#xod-root', 'data-theme'), await otherBg()], ['pk', hexRgb('#2255aa')], 'a tab opened later wears the saved theme of mine');
+        await page.click('#xod-gear');
+        await page.click('#xod-th-import');
+        await page.fill('#xod-code', JSON.stringify({ ...ownBase(), id: 'live', name: 'Live', light: { ...ownBase().light, accent: '#118833' } }));
+        await page.click('#xod-code-add');
+        await sleep(500);
+        eq([await early.getAttribute('#xod-root', 'data-theme'), await otherBg()], ['live', hexRgb('#118833')], 'made here: the other tab wears it');
+        await page.click('#xod-th-custom');
+        await page.fill('#xod-c-accent', '#cc6600');
+        await page.click('#xod-ed-save');
+        await sleep(500);
+        eq(await otherBg(), hexRgb('#cc6600'), 'changed here: the other tab paints the new colour');
+        await page.click('#xod-th-custom');
+        await page.click('#xod-ed-delete');
+        await page.click('#xod-ed-delete');
+        await sleep(500);
+        eq([await early.getAttribute('#xod-root', 'data-theme'), await early.evaluate(() => document.querySelectorAll('.xod-swatch[data-theme="live"]').length)], ['default', 0], 'deleted here: the other tab falls back to the default look');
+        await page.click('#xod-close');
+
         // settings go to chrome.storage.local (not to the page's localStorage) and reach the other tab
         await page.click('#xod-gear');
+        await page.click('.xod-swatch[data-theme="midnight"]');
+        await sleep(500);
+        eq(await early.getAttribute('#xod-root', 'data-theme'), 'midnight', 'an already-open tab did not follow the theme change');
         await page.click('#xod-switch');
         await sleep(500);
         eq(await page.evaluate(() => localStorage.getItem('xod-settings')), null, 'the page storage must stay untouched');
@@ -1774,6 +3565,7 @@ async function main() {
         await page2.waitForSelector('#xod-chip', { timeout: 10000, state: 'attached' });
         await sleep(500);
         eq(await page2.getAttribute('#xod-chip', 'data-state'), 'off', 'saved choice not restored from extension storage');
+        eq(await page2.getAttribute('#xod-root', 'data-theme'), 'midnight', 'the saved theme was not restored from extension storage');
 
         // the language picker works in the shipped build, every language under its own name
         await page2.click('#xod-gear');

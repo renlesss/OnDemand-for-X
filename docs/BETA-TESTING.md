@@ -19,6 +19,7 @@ Follow *Install* in the [README](../README.md) for your browser. Make sure the e
 | 7 | Switch to **Following** and scroll to its end. | The panel appears for *Following*; pressing it loads Following posts. Switch back to *For you*: its panel works too. |
 | 8 | Open a post, go back. | The feed is where you left it; the panel returns at the end if a page is waiting. |
 | 9 | Settings (slider icon) → switch the extension **off**, scroll to the end. | X loads more by itself, like without the extension. Switch it **on** again. |
+| 10 | Settings → **Theme**: pick another look (for example *Neon*), then press **Customize**, change one colour and **Save**. | The chip, the panel and the settings sheet change their look; nothing on X itself moves or changes. A colour that makes the text hard to read is refused. |
 
 ## 2. The long wait (the most valuable test)
 
@@ -43,6 +44,7 @@ For the *long wait*, copy the Diagnostics **after** pressing the button; the log
 ## What is still unverified (so you know where to look)
 
 - Real X on desktop Chrome / Edge / Brave.
+- Themes on real X (every theme check so far used the simulated page), and the theme editor with a phone keyboard.
 - Firefox, desktop and Android (the package has never been run in Firefox).
 - Very long waits: whether X still accepts a request that was parked for minutes or hours (some headers it sends may depend on the time the request was created). If the release fails, the chip says *load failed*, X's own **Retry** goes straight through, and the Diagnostics log shows it: that is exactly the report we need.
 - A release that ends with a long silence: after 90 seconds without an answer the button is free again (the reply still lands if it comes later).

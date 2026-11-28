@@ -34,6 +34,7 @@ const SHORT_NAME = 'OnDemand';
 const DESCRIPTION = 'Your X (Twitter) timeline one batch at a time, only when you press the button. No endless scroll. Nothing hidden.';
 const MATCHES = ['https://x.com/*', 'https://twitter.com/*'];
 const ICON_SIZES = [16, 32, 48, 128];
+const CONTENT_JS = ['i18n.js', 'themes.js', 'scenes.js', 'content.js'];   // the interface's scripts, in the order they load
 const GECKO_MIN = 128;                                  // the first Firefox with Manifest V3 content scripts in the page's own world
 const GECKO_ID = CFG.geckoId;
 
@@ -77,6 +78,8 @@ function sharedFiles() {
   files.set('hook.js', Buffer.from(stripTestHooks(hook, 'src/hook.js')));
   files.set('content.js', Buffer.from(shipped));
   files.set('content.css', read(path.join(SRC, 'content.css')));
+  files.set('themes.js', read(path.join(SRC, 'themes.js')));      // the themes' rules and data (no DOM)
+  files.set('scenes.js', read(path.join(SRC, 'scenes.js')));      // the shapes of their patterns and animated scenes
   files.set('i18n.js', Buffer.from(i18nSource(locales)));
   for (const n of ICON_SIZES) files.set(`icons/icon${n}.png`, read(path.join(ROOT, 'icons', `icon${n}.png`)));
   const license = path.join(ROOT, 'LICENSE');
@@ -101,7 +104,7 @@ function chromiumManifest() {
       // X's page world, before any script of X runs (no page policy can block this). Browsers that ignore "world"
       // run it in the extension's world instead, where it does nothing; content.js then adds it as a <script> tag.
       { matches: MATCHES, js: ['hook.js'], run_at: 'document_start', world: 'MAIN' },
-      { matches: MATCHES, js: ['i18n.js', 'content.js'], css: ['content.css'], run_at: 'document_start' },
+      { matches: MATCHES, js: CONTENT_JS.slice(), css: ['content.css'], run_at: 'document_start' },
     ],
     web_accessible_resources: [{ resources: ['hook.js'], matches: MATCHES }],
   };
@@ -168,7 +171,7 @@ function checkManifest(m, files, target) {
   }
   if (mainHooks !== 1) fail(`${at}: expected exactly one page-world content script, found ${mainHooks}`);
   const order = m.content_scripts.find((c) => c.js.includes('content.js')).js;
-  if (order.indexOf('i18n.js') !== 0 || order.indexOf('content.js') !== 1) fail(`${at}: i18n.js must load right before content.js`);
+  if (JSON.stringify(order) !== JSON.stringify(CONTENT_JS)) fail(`${at}: the interface's scripts must load in this order: ${CONTENT_JS.join(', ')} (content.js uses the other three)`);
   for (const w of m.web_accessible_resources || []) refs.push(...w.resources);
   for (const r of refs) if (!files.has(r)) fail(`${at}: "${r}" is referenced but not in the package`);
   const wr = m.web_accessible_resources;

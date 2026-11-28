@@ -60,7 +60,7 @@ Every release lists the SHA-256 of its files in `SHA256SUMS.txt`.
 
 The chip shows the state: *active* · *waiting for you* (a batch is waiting for your button) · *loading…* · *off* · *load failed* (press X's own **Retry**; it goes straight through) · *not working* / *no X requests seen* (the extension cannot see X's requests; X keeps working as if the extension were not installed).
 
-The slider icon opens the settings: on/off, language, and a **Diagnostics** box with a text you can copy when you report a problem.
+The slider icon opens the settings: on/off, language, theme (seven built-in looks, and your own: editor, import, export) and a **Diagnostics** box with a text you can copy when you report a problem.
 
 **Languages (14):** العربية · English · Deutsch · Español · Français · Bahasa Indonesia · 日本語 · 한국어 · Português (Brasil) · Русский · ไทย · Türkçe · 简体中文 · 繁體中文. *Auto* uses the language X is shown in, then your browser's. English is the reference text and Arabic is the author's own language; **every other language was drafted with AI assistance and is waiting for review by native speakers** — corrections are very welcome ([how](CONTRIBUTING.md#translations)).
 
@@ -69,7 +69,7 @@ The slider icon opens the settings: on/off, language, and a **Diagnostics** box 
 | Where | Status |
 |---|---|
 | Chromium (desktop) against a simulated X page: parking, release, refresh, tab switching, failed requests, other extensions wrapping the same APIs, RTL, 320–1280 px layouts, every language, the packaged build under a strict page policy | ✅ automated tests ([`test/`](test/)) run on every change |
-| Lemur Browser (Android), real X | ✅ the version this one grew out of was confirmed on a real phone; **0.9.1 is waiting for the same confirmation** |
+| Lemur Browser (Android), real X | ✅ the version this one grew out of was confirmed on a real phone; **0.9.8 is waiting for the same confirmation** |
 | Chrome / Edge / Brave desktop, real X | ⏳ not confirmed yet |
 | Firefox, real X | ✅ partly: the request is held as intended. **Loading the next batch with the button is still to be confirmed.** |
 | Safari | ❌ not supported |

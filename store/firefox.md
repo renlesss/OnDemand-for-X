@@ -59,3 +59,15 @@ Release notes of the first version: `release-notes-en` / `release-notes-ar`.
 1. Put the AMO link into `README.md`, `README.ar.md` and the GitHub release notes.
 2. Every update: raise the version everywhere (docs/RELEASING.md), upload the new zip **and** the new source zip through *Upload new version* on the add-on's page (so AMO recognises it as an update).
 3. Never change the add-on id.
+
+## 5. Updating to 0.9.8 (themes)
+
+Upload the new `…-firefox.zip` and `…-source.zip` through *Upload new version*. Release notes: `notes-0-9-8-en` / `notes-0-9-8-ar` in [listing.md](listing.md). Paste this into *Notes to reviewer*:
+
+```text
+What changed in 0.9.8: themes (src/themes.js, src/scenes.js and the theme parts of content.js and content.css). A theme is plain data (JSON): colours, a corner shape, a shadow, one of six built-in background patterns, one of three built-in animated scenes and an entrance motion. A person can make one in the editor or import one from pasted text or a .json file chosen on the device; it is kept in storage.local. Nothing new is requested: still only the "storage" permission plus x.com and twitter.com, no network requests of its own, no remote code.
+
+How imported text is handled: at most 16,000 characters go through JSON.parse; validate() in src/themes.js then copies the result into plain data once and builds a new object out of known fields only. Colours must be #hex, names are plain text, every other field is dropped. A theme is painted only with element.style.setProperty (custom properties) on the extension's own root element. The build fails on eval, new Function, innerHTML and on any URL except the SVG namespace. The animated scenes are built-in code that creates DOM and SVG elements.
+
+How to test: settings (slider icon) -> Theme. Pick a look; "Customize" opens the editor, "Import" and "Export" take and show the theme code. Without an X account the extension shows no interface, as before.
+```

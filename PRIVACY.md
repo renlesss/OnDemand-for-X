@@ -1,6 +1,6 @@
 # Privacy policy — OnDemand for X (Twitter)
 
-*Applies to version 0.9.1 and later. Last updated 2026-11-07 (wording made more exact; the behaviour did not change).*
+*Applies to version 0.9.1 and later. Last updated 2026-11-28: the theme setting and the themes you make or import yourself (from version 0.9.8) are listed; nothing else changed.*
 
 **In one sentence: the extension collects nothing, sends nothing anywhere, and has no server, no account and no analytics.**
 
@@ -13,24 +13,27 @@
 
 ## What is stored
 
-Two settings, in the browser's extension storage on your device (`storage.local`, not synced, not sent anywhere):
+Three settings, in the browser's extension storage on your device (`storage.local`, not synced, not sent anywhere):
 
 | Setting | Values |
 |---|---|
 | on / off | whether the extension is active |
 | language | `auto` or one of the supported interface languages |
+| theme | which of the extension's built-in looks you picked (for example `default` or `calm`) |
+
+If you make or import your own themes (up to 12), they are kept in the same storage under their own key: for each one its name and its colours and options, as plain text, and the author and licence if the code you imported named them. They are never synced or sent anywhere, and they go when you remove the extension.
 
 Nothing else is stored.
 
 ## Diagnostics
 
-The settings sheet has a *Diagnostics* box. It builds a short text on demand: the extension's version, counters, the names of X's request types, timings, the first few characters and the length of paging cursors (opaque tokens), a summary of the page's structure (how many elements of some kinds there are, which tab is selected, whether the page is the Home page), the window size, whether the screen is a touch screen, the interface language, and your browser's user-agent string (which names your browser and operating system versions). **It is only copied to the clipboard if you press Copy, and it is only shared if you paste it somewhere yourself.** It contains no post text and no names or account details, but read it before you share it.
+The settings sheet has a *Diagnostics* box. It builds a short text on demand: the extension's version, counters, the names of X's request types, timings, the first few characters and the length of paging cursors (opaque tokens), a summary of the page's structure (how many elements of some kinds there are, which tab is selected, whether the page is the Home page), the window size, whether the screen is a touch screen, the interface language, the chosen theme, and your browser's user-agent string (which names your browser and operating system versions). **It is only copied to the clipboard if you press Copy, and it is only shared if you paste it somewhere yourself.** It contains no post text and no names or account details, but read it before you share it.
 
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| `storage` | to keep the two settings above |
+| `storage` | to keep the three settings above and your own themes |
 | access to `x.com` and `twitter.com` (content scripts) | the extension has to run on X's pages to hold the next-page request and to show its button |
 
 No other permissions are requested. There is no background process.

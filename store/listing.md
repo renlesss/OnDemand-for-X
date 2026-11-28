@@ -46,7 +46,8 @@ WHAT YOU GET
 • You can read, like, reply and scroll back through everything that already loaded, for as long as you like.
 • Nothing hidden, nothing blocked: the next page simply waits for you (no reload and no error page in our tests).
 • Interface in 14 languages: Arabic, English, Chinese (Simplified and Traditional), French, German, Indonesian, Japanese, Korean, Portuguese (Brazil), Russian, Spanish, Thai and Turkish. Most translations were drafted with AI and are waiting for review by native speakers.
-• Private by design: no data collected, no network requests of its own, no account, no analytics. The only things stored are two settings (on/off and language), on your device.
+• Themes: seven built-in looks for the extension's own panel (colours, shapes, a little animation), and an editor to make your own or import one. Themes never touch X's page.
+• Private by design: no data collected, no network requests of its own, no account, no analytics. The only things stored are three settings (on/off, language and theme) and the themes you make yourself, on your device.
 
 WHY HOLD INSTEAD OF HIDE OR BLOCK?
 Hiding posts still lets X deliver every page in the background. Blocking requests makes X show errors and retry. Holding the request leaves X alone: it just waits for you.
@@ -72,7 +73,8 @@ GOOD TO KNOW
 • تقرأ وتحط لايكات وترد وترجع فوق في كل اللي وصلك، على راحتك.
 • بدون إخفاء وبدون منع: الصفحة التالية تنتظرك بس (في اختباراتنا بدون إعادة تحميل وبدون صفحة خطأ).
 • الواجهة بـ 14 لغة: العربية والإنجليزية والصينية (المبسطة والتقليدية) والفرنسية والألمانية والإندونيسية واليابانية والكورية والبرتغالية (البرازيل) والروسية والإسبانية والتايلندية والتركية. أغلب الترجمات كُتبت بالذكاء الاصطناعي وتنتظر مراجعة ناطقين أصليين.
-• خصوصية كاملة: ما يجمع بيانات، ما يرسل شي لأي مكان، ما فيه حساب ولا تحليلات. كل اللي يحفظه إعدادان على جهازك (التشغيل واللغة).
+• ثيمات: سبعة أشكال جاهزة للوحة الإضافة نفسها (ألوان وأشكال وحركة خفيفة)، ومحرّر تسوّي فيه ثيمك أو تستورد ثيم. الثيم ما يلمس صفحة تويتر أبداً.
+• خصوصية كاملة: ما يجمع بيانات، ما يرسل شي لأي مكان، ما فيه حساب ولا تحليلات. كل اللي يحفظه ثلاثة إعدادات (التشغيل واللغة والثيم) وثيماتك الخاصة، على جهازك.
 
 ليش «نمسك الطلب» وما «نخفي» أو «نمنع»؟
 إخفاء المنشورات يخلي تويتر يظل يحمّل الصفحات وراك. ومنع الطلب يطلّع «حدث خطأ ما» ويعيد المحاولة. مسك الطلب ما يلمس تويتر: ينتظر وبس.
@@ -116,6 +118,16 @@ First public release. Holds the Home timeline's next page until you press "Load 
 
 ```text field=release-notes-ar max=500
 أول إصدار عام. يمسك الصفحة التالية من تايملاين الرئيسية إلى أن تضغط «جيب دفعة جديدة». الواجهة بـ 14 لغة. بدون جمع أي بيانات.
+```
+
+## Release notes of version 0.9.8 (the first update)
+
+```text field=notes-0-9-8-en max=500
+New: themes. Seven built-in looks for the extension's own panel and settings, and an editor to make your own (live preview; colours that are hard to read are refused) or to import and export one as a code. A theme only paints the extension's own interface: no code, no network, nothing on X's page changes. New icon. Interface in 14 languages.
+```
+
+```text field=notes-0-9-8-ar max=500
+جديد: الثيمات. سبعة أشكال جاهزة للوحة الإضافة وإعداداتها، ومحرّر تسوّي فيه ثيمك (معاينة مباشرة، والألوان اللي ما تنقرأ ما تنحفظ) أو تستورد ثيم وتصدّره ككود. الثيم يغيّر شكل واجهة الإضافة بس: بدون كود وبدون شبكة وبدون ما يلمس صفحة تويتر. أيقونة جديدة. الواجهة بـ 14 لغة.
 ```
 
 ## Screenshot captions

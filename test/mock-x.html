@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home / X (mock for tests)</title>
-<style>
+<style nonce="xodTest">
+  #detail { display: none; }
+  #detail article { height: 240px; }
+  .demo-name { font-weight: 700; }
   html, body { margin: 0; padding: 0; }
   body { font: 15px/1.35 system-ui, sans-serif; }
   body.dark  { background: rgb(0, 0, 0);       color: #e7e9ea; }
@@ -98,8 +101,8 @@
             <a role="tab" aria-selected="false" href="/home" data-op="HomeLatestTimeline">Following</a>
           </div>
           <div aria-label="Home timeline"><div id="list"></div><div id="footer"></div></div>
-          <div id="detail" style="display:none">
-            <article data-testid="tweet" role="article" data-pid="detail1" style="height:240px">
+          <div id="detail">
+            <article data-testid="tweet" role="article" data-pid="detail1">
               <div data-testid="User-Name">Detail user</div>
               <a href="/someone/status/777"><time datetime="2026-10-15T10:00:00Z">1h</time></a>
               <div data-testid="tweetText">A single post page, must be ignored by the extension.</div>
@@ -184,7 +187,7 @@
     const acc = rail.querySelector('.account');
     const av = el('div', { class: 'd-av' }, 'D');
     const who = el('div', { class: 'd-who' });
-    who.appendChild(el('div', { style: 'font-weight:700' }, 'Demo user'));
+    who.appendChild(el('div', { class: 'demo-name' }, 'Demo user'));
     who.appendChild(el('div', { class: 'meta' }, '@demo'));
     acc.append(av, who);
     const side = document.querySelector('.side');
@@ -515,7 +518,7 @@
     } else {
       list.style.display = 'none';
       footer.style.display = 'none';
-      detail.style.display = '';
+      detail.style.display = 'block';
       scrollToPos(0);
     }
   }

@@ -26,7 +26,9 @@ Nothing is hidden, nothing is blocked, nothing is rewritten. The request is only
 | File | Runs where | Job |
 |---|---|---|
 | `src/hook.js` | in **X's own page** (the page's JavaScript world) | wraps `XMLHttpRequest` and `fetch`; recognises the Home timeline's "next page" request; parks and releases it |
-| `src/content.js` | the extension's isolated world | the chip, the panel and its button, the settings sheet, the diagnostics; stores the two settings; talks to `hook.js` with `window.postMessage` |
+| `src/content.js` | the extension's isolated world | the chip, the panel and its button, the settings sheet, the diagnostics; stores the three settings (on or off, language, theme) and, under a second key, the person's own themes; paints the chosen theme; the theme studio (import, export, editor with a live preview); talks to `hook.js` with `window.postMessage` |
+| `src/themes.js` | the extension's isolated world (and Node, for the tests) | the theme format, its checker (also used for imported and edited themes, and for the readability list of the editor), the built-in themes and the colour maths; no DOM, no browser API. See [THEMES.md](THEMES.md) |
+| `src/scenes.js` | the extension's isolated world | draws the themes' background patterns and animated scenes with DOM calls (inline SVG, no images, no markup strings) |
 | `src/content.css` | the page (injected by the extension) | styles; every id and class starts with `xod-` |
 | `locales/*.json` → `i18n.js` | the extension's isolated world | the interface texts (generated at build time) |
 | `tools/build.js` | your machine | builds and checks the packages in `dist/` |
@@ -94,7 +96,7 @@ Any script on the page can post such messages. They can only change the extensio
 
 ## Tests
 
-`node test/run-tests.cjs` runs Chromium against a **simulated X** (`test/mock-x.html`: virtualised list, ads, modules, tabs, a fake GraphQL server that records what *really* reaches it). A request that was parked never appears in that log — that is how "X was not contacted" is proved rather than assumed. The suite covers the core promise, refresh and retry flows, both timelines, XHR and `fetch`, other extensions wrapping the same APIs, the page layouts (window or inner scroller, with and without virtualisation, RTL), touch and wheel scrolling on phone and desktop sizes, all languages and their fit at 320 px, and the **built packages** loaded as real extensions under a strict page policy.
+`node test/run-tests.cjs` runs Chromium against a **simulated X** (`test/mock-x.html`: virtualised list, ads, modules, tabs, a fake GraphQL server that records what *really* reaches it). A request that was parked never appears in that log — that is how "X was not contacted" is proved rather than assumed. The suite covers the core promise, refresh and retry flows, both timelines, XHR and `fetch`, other extensions wrapping the same APIs, the page layouts (window or inner scroller, with and without virtualisation, RTL), touch and wheel scrolling on phone and desktop sizes, all languages and their fit at 320 px, the themes (what is painted, that nothing moves, that a damaged theme falls back to the default look; the person's own themes: import with every refusal, export, the editor, the limit of 12, a full storage, other tabs, hostile and damaged input, 320 px phones in every language, the keyboard focus never hidden behind the sticky bar), and the **built packages** loaded as real extensions under a strict page policy.
 
 What the tests **cannot** show: that X's real website still looks the way the simulation assumes. That is what [BETA-TESTING.md](BETA-TESTING.md) and the diagnostics are for.
 

@@ -21,7 +21,7 @@ const build = fs.readFileSync(path.join(__dirname, 'build.js'), 'utf8');
 const REQUIRED = ['name-en', 'name-ar', 'manifest-description', 'amo-summary-en', 'amo-summary-ar', 'description-en', 'description-ar',
   'edge-search-terms', 'amo-tags', 'release-notes-en', 'release-notes-ar'];
 const len = (s) => [...s].length;
-const hasArabic = (s) => /[؀-ۿ]/.test(s);
+const hasArabic = (s) => /[\u0600-ۿ]/.test(s);
 
 const fields = new Map();
 for (const m of text.matchAll(/^```text field=([\w-]+)([^\n]*)\n([\s\S]*?)\n```$/gm)) {

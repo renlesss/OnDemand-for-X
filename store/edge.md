@@ -28,7 +28,7 @@ Gives the Home timeline of X (Twitter) an end: it holds the request for the next
 
 | Permission shown | Justification |
 |---|---|
-| `storage` | Saves two settings on the device, in `storage.local`: whether the extension is on, and the interface language. Nothing is synced or sent anywhere. |
+| `storage` | Saves three settings on the device, in `storage.local`: whether the extension is on, the interface language and the chosen theme, plus the themes the user makes or imports. Nothing is synced or sent anywhere. |
 | Access to x.com and twitter.com (content scripts) | The extension must run on X's own pages, because that is where the Home timeline's "next page" request has to be held and where the button is shown. It runs on no other site, has no background process and makes no network requests of its own. |
 
 **Remote code:** No. Manifest V3; all code is in the package; no `eval`, no remote scripts (the build fails if they appear).
@@ -67,3 +67,11 @@ Status chip: "active", "waiting for you", "loading…", "off"; if X changes its 
 
 1. Put the store link into the README (*Install*), `README.ar.md` and the GitHub release notes.
 2. Updates: upload the new package (the version number must be higher), say what changed, and keep `PRIVACY.md` and the permission texts in step with the code.
+
+## 6. Updating to 0.9.8 (themes)
+
+Upload `…-chromium.zip` (its version number is higher than the one before) and use `notes-0-9-8-en` from [listing.md](listing.md) for what changed. Add this to the *Notes for certification*:
+
+```text
+What changed in 0.9.8: themes. Settings (slider icon) -> Theme lists seven built-in looks and lets the user make or import their own (Customize / Import / Export). A theme is plain data (JSON) checked by a strict validator in src/themes.js; it only paints the extension's own panel with CSS custom properties and never changes X's page. Nothing new is requested: still only the storage permission plus x.com and twitter.com, no network requests of its own, no remote code. The build fails on eval, new Function, innerHTML and on any URL except the SVG namespace.
+```
