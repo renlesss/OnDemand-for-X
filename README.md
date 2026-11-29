@@ -62,7 +62,9 @@ The chip shows the state: *active* · *waiting for you* (a batch is waiting for 
 
 The slider icon opens the settings: on/off, language, theme (seven built-in looks, and your own: editor, import, export) and a **Diagnostics** box with a text you can copy when you report a problem.
 
-**Languages (14):** العربية · English · Deutsch · Español · Français · Bahasa Indonesia · 日本語 · 한국어 · Português (Brasil) · Русский · ไทย · Türkçe · 简体中文 · 繁體中文. *Auto* uses the language X is shown in, then your browser's. English is the reference text and Arabic is the author's own language; **every other language was drafted with AI assistance and is waiting for review by native speakers** — corrections are very welcome ([how](CONTRIBUTING.md#translations)).
+**Language
+Available in 14 languages, including Arabic and English.
+Some translations are AI-assisted and still need native-speaker review. ([how](CONTRIBUTING.md#translations)).
 
 ## Status — what has been tested
 
