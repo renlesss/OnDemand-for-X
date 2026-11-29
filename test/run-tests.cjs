@@ -3121,18 +3121,25 @@ async function main() {
         await click('xod-ed-cancel');
         await page.evaluate(() => document.getElementById('xod-sheet').classList.remove('xod-open'));
       }
-      // the preview stays in view on a tall screen, and scrolls away on a short one
-      const scrolled = () => page.evaluate(() => {
+      // The preview stays in view on a tall screen, and scrolls away on a short one. The test reads how far the sheet really
+      // scrolled: the editor is only a little taller than a 900 px screen, so there the sheet scrolls by less than the
+      // preview's own distance from the top and the preview would sit near the top whether it is sticky or not. How much
+      // it scrolls depends on the fonts of the machine (the same page scrolled 89 px with one font and 83 px with another).
+      // So the tall screen is the shortest one that counts as tall, where the sheet scrolls a long way, and the test says
+      // so if it did not scroll far enough to prove anything.
+      const scrolled = (by) => page.evaluate((y) => {
         const sheet = document.getElementById('xod-sheet');
-        sheet.scrollTop = 250;
-        return document.getElementById('xod-prev-wrap').getBoundingClientRect().top - sheet.getBoundingClientRect().top;
-      });
+        sheet.scrollTop = y;
+        return { at: sheet.scrollTop, top: document.getElementById('xod-prev-wrap').getBoundingClientRect().top - sheet.getBoundingClientRect().top };
+      }, by);
       await page.evaluate(() => { window.__xod.set({ lang: 'en' }); document.getElementById('xod-sheet').classList.add('xod-open'); document.getElementById('xod-th-custom').click(); });
-      assert((await scrolled()) < -50, 'on a short screen the preview scrolls away with the fields');
-      await page.setViewportSize({ width: 412, height: 900 });
+      const short = await scrolled(250);
+      assert(short.at >= 200 && short.top < -50, `on a short screen the preview scrolls away with the fields: ${JSON.stringify(short)}`);
+      await page.setViewportSize({ width: 412, height: 720 });                       // the style sheet counts 700 px and more as tall
       await sleep(200);
-      const tall = await scrolled();
-      assert(tall >= -1 && tall <= 12, `on a tall screen the preview stays at the top of the sheet: ${tall}`);
+      const tall = await scrolled(150);
+      assert(tall.at >= 140, `the sheet scrolled far enough to move a preview that is not sticky: ${JSON.stringify(tall)}`);
+      assert(tall.top >= -1 && tall.top <= 12, `on a tall screen the preview stays at the top of the sheet: ${JSON.stringify(tall)}`);
       noErrors(errors);
     } finally { await ctx.close(); }
   });
