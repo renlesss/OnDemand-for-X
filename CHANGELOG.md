@@ -4,6 +4,17 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-11-30
+
+The first stable release. The extension itself is the same as in 0.9.8; what changes is how the project describes it.
+
+### Changed
+- **First stable release.** The Release workflow publishes `1.0.0` as the *latest* release, without the pre-release note that the `0.x` versions carry.
+- **Status.** Both READMEs and the website no longer call the extension a beta. They now say that it works on desktop and on a phone, in Chromium browsers (Chrome, Edge, Brave, Lemur) and in Firefox, as confirmed by the author. What is still not confirmed is written there too: a very long wait (an hour or more) with the panel open, where a failed release shows *load failed* and X's own Retry goes straight through.
+- The ten-minute test in [docs/BETA-TESTING.md](docs/BETA-TESTING.md) stays for anyone who wants to help; its list of unverified things is now shorter.
+- Store texts for the first update since 0.9.1: `notes-1-0-0-en` and `notes-1-0-0-ar` in `store/listing.md`, and the steps in `store/edge.md` and `store/firefox.md`.
+- README: the *Languages* paragraph had an unclosed `**` that showed as plain asterisks; fixed.
+
 ## [0.9.8] — 2026-11-28
 
 ### Added

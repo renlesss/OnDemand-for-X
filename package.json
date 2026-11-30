@@ -1,6 +1,6 @@
 {
   "name": "ondemand-for-x",
-  "version": "0.9.8",
+  "version": "1.0.0",
   "description": "OnDemand for X (Twitter): your timeline one batch at a time, only when you press the button.",
   "license": "MIT",
   "private": true,

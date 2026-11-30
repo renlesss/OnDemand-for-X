@@ -59,7 +59,7 @@
       <a class="btn btn-primary" href="https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/">Get it for Firefox</a>
       <a class="btn btn-secondary" href="#install">Chrome, Edge and Brave</a>
     </div>
-    <p class="fine">Free and open source, and it collects nothing. Still a beta: <a href="#status">see what has been tested</a>.</p>
+    <p class="fine">Free and open source, and it collects nothing. <a href="#status">See what has been tested</a>.</p>
   </div>
 
   <div class="demo">
@@ -119,7 +119,7 @@
     <ul class="routes">
       <li class="route">
         <div>
-          <h3>Firefox <span class="badge"><a href="#status">Beta</a></span></h3>
+          <h3>Firefox</h3>
           <p>Firefox 128 or newer, on desktop and Android.</p>
         </div>
         <a class="btn btn-primary" href="https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/">Firefox Add-ons</a>
@@ -168,7 +168,7 @@
         <ul class="ticks">
           <li>Hold one request: the one X sends by itself when you reach the end of the Home timeline (For you and Following).</li>
           <li>Let you read, like, reply and scroll back up through everything that has arrived.</li>
-          <li>Keep X waiting while the reply comes when you press: no reload and no error page. That is confirmed on a simulated X. How the real X behaves after a very long wait is what the beta is for.</li>
+          <li>Keep X waiting while the reply comes when you press: no reload and no error page. That is confirmed on a simulated X and on real devices. How the real X behaves after a very long wait (an hour or more) is not confirmed yet.</li>
         </ul>
       </div>
       <div>
@@ -203,9 +203,9 @@
       <thead><tr><th scope="col">Where</th><th scope="col">State</th></tr></thead>
       <tbody>
         <tr><th scope="row">Chromium, on a simulated X page<span class="detail">Holding, releasing, refreshing, switching tabs, failed requests, other extensions, right-to-left, widths from 320 to 1280 px, every language, and the final package under a strict page policy.</span></th><td><span class="state">Tested</span><span>Automated tests run on every change.</span></td></tr>
-        <tr><th scope="row">Lemur on Android, real X</th><td><span class="state">Tested</span><span>Confirmed by the author for the version this one grew from. This version is waiting for the same check.</span></td></tr>
-        <tr><th scope="row">Chrome, Edge and Brave on desktop, real X</th><td><span class="state todo">Not confirmed yet</span></td></tr>
-        <tr><th scope="row">Firefox, real X</th><td><span class="state">Partly tested</span><span>The request is held as intended. Loading the next batch with the button is still to be confirmed.</span></td></tr>
+        <tr><th scope="row">Chrome, Edge, Brave and Lemur, on desktop and on a phone, real X</th><td><span class="state">Tested</span><span>Confirmed by the author.</span></td></tr>
+        <tr><th scope="row">Firefox, on desktop and on a phone, real X</th><td><span class="state">Tested</span><span>Confirmed by the author.</span></td></tr>
+        <tr><th scope="row">A very long wait (an hour or more) with the panel open, real X</th><td><span class="state todo">Not confirmed yet</span><span>If the release fails, the chip says “load failed” and X’s own Retry goes straight through.</span></td></tr>
         <tr><th scope="row">Safari</th><td><span class="state no">Not supported</span></td></tr>
       </tbody>
     </table>

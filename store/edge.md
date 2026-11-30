@@ -68,10 +68,10 @@ Status chip: "active", "waiting for you", "loading…", "off"; if X changes its 
 1. Put the store link into the README (*Install*), `README.ar.md` and the GitHub release notes.
 2. Updates: upload the new package (the version number must be higher), say what changed, and keep `PRIVACY.md` and the permission texts in step with the code.
 
-## 6. Updating to 0.9.8 (themes)
+## 6. Updating to 1.0.0 (the first update since 0.9.1)
 
-Upload `…-chromium.zip` (its version number is higher than the one before) and use `notes-0-9-8-en` from [listing.md](listing.md) for what changed. Add this to the *Notes for certification*:
+Upload `…-chromium.zip` (1.0.0; its version number must be higher than the one in the store) and use `notes-1-0-0-en` from [listing.md](listing.md) for what changed. Add this to the *Notes for certification*:
 
 ```text
-What changed in 0.9.8: themes. Settings (slider icon) -> Theme lists seven built-in looks and lets the user make or import their own (Customize / Import / Export). A theme is plain data (JSON) checked by a strict validator in src/themes.js; it only paints the extension's own panel with CSS custom properties and never changes X's page. Nothing new is requested: still only the storage permission plus x.com and twitter.com, no network requests of its own, no remote code. The build fails on eval, new Function, innerHTML and on any URL except the SVG namespace.
+What changed since 0.9.1 (the first store version): themes. Settings (slider icon) -> Theme lists seven built-in looks and lets the user make or import their own (Customize / Import / Export). A theme is plain data (JSON) checked by a strict validator in src/themes.js; it only paints the extension's own panel with CSS custom properties and never changes X's page. Nothing new is requested: still only the storage permission plus x.com and twitter.com, no network requests of its own, no remote code. The build fails on eval, new Function, innerHTML and on any URL except the SVG namespace.
 ```

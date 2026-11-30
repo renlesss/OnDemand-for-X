@@ -22,7 +22,7 @@ X's Home feed keeps fetching more posts as you scroll, so there is never an end.
 |---|---|
 | ✅ | Holds back **one request**: the one X sends by itself when you reach the end of the Home timeline (**For you** and **Following**). |
 | ✅ | Lets you read, like, reply and scroll back through everything that already arrived, as long as you like. |
-| ✅ | Designed so that X simply waits for the answer and the answer comes when you press the button: no reload, no error page. Confirmed against a simulated X; how real X behaves after a very long wait is one of the things the beta is meant to confirm. |
+| ✅ | Designed so that X simply waits for the answer and the answer comes when you press the button: no reload, no error page. Confirmed against a simulated X and on real devices; how real X behaves after a very long wait (an hour or more) is not confirmed yet. If a release ever fails, the chip says *load failed* and X's own **Retry** goes straight through. |
 | ✅ | No data collected, no network requests of its own, no account, no analytics. [Privacy policy](PRIVACY.md) |
 | ❌ | It does **not** hide posts, filter them, or change what X sends you. |
 | ❌ | It does **not** decide how many posts a batch has (that is X's choice, and it varies). |
@@ -40,7 +40,7 @@ The small spinner X shows under the last post is normal: X is waiting for the an
 
 ## Install
 
-> **Firefox:** [install it from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/) (still a beta: see the status table below). **Chrome, Edge and Brave:** use a release package for now. The Edge Add-ons listing is waiting for review; its link will be added here when it is approved.
+> **Firefox:** [install it from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ondemand-for-x-twitter/). **Chrome, Edge and Brave:** use a release package for now. The Edge Add-ons listing is waiting for review; its link will be added here when it is approved.
 
 1. Download the package for your browser from the [latest release](../../releases/latest):
    - `ondemand-for-x-<version>-chromium.zip` — Chrome, Edge, Brave and other Chromium browsers, **Lemur Browser (Android)**
@@ -62,18 +62,16 @@ The chip shows the state: *active* · *waiting for you* (a batch is waiting for 
 
 The slider icon opens the settings: on/off, language, theme (seven built-in looks, and your own: editor, import, export) and a **Diagnostics** box with a text you can copy when you report a problem.
 
-**Language
-Available in 14 languages, including Arabic and English.
-Some translations are AI-assisted and still need native-speaker review. ([how](CONTRIBUTING.md#translations)).
+**Languages:** Available in 14 languages, including Arabic and English. Some translations are AI-assisted and still need native-speaker review ([how](CONTRIBUTING.md#translations)).
 
 ## Status — what has been tested
 
 | Where | Status |
 |---|---|
 | Chromium (desktop) against a simulated X page: parking, release, refresh, tab switching, failed requests, other extensions wrapping the same APIs, RTL, 320–1280 px layouts, every language, the packaged build under a strict page policy | ✅ automated tests ([`test/`](test/)) run on every change |
-| Lemur Browser (Android), real X | ✅ the version this one grew out of was confirmed on a real phone; **0.9.8 is waiting for the same confirmation** |
-| Chrome / Edge / Brave desktop, real X | ⏳ not confirmed yet |
-| Firefox, real X | ✅ partly: the request is held as intended. **Loading the next batch with the button is still to be confirmed.** |
+| Chromium browsers (Chrome, Edge, Brave, Lemur), on desktop and on a phone, real X | ✅ confirmed by the author |
+| Firefox, on desktop and on a phone, real X | ✅ confirmed by the author |
+| A very long wait (an hour or more) with the panel open, real X | ⏳ not confirmed yet. If the release fails, the chip says *load failed* and X's own **Retry** goes straight through. |
 | Safari | ❌ not supported |
 
 X changes its website without notice. The extension is built to **step aside rather than break the page**: if it cannot recognise what X is doing, requests pass through untouched and the chip says so. If something stops working, copy the Diagnostics text and [open an issue](../../issues/new/choose).

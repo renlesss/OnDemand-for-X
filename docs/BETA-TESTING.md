@@ -1,6 +1,6 @@
 # Help us test on a real device
 
-The automated tests use a simulated X. Only a real device can show that the extension and X's real website agree. Ten minutes of your time is a big help. You need an X account that is logged in; **nothing about your account is collected**.
+The automated tests use a simulated X. Only a real device can show that the extension and X's real website agree. The author has confirmed it on desktop and on a phone, in Chromium browsers and in Firefox; more browsers, devices and longer use find what one person cannot. Ten minutes of your time is a big help. You need an X account that is logged in; **nothing about your account is collected**.
 
 ## 0. Install
 
@@ -41,11 +41,9 @@ Open an [issue](../../../issues/new/choose) and choose **Test report**. Please i
 
 For the *long wait*, copy the Diagnostics **after** pressing the button; the log shows `HOLD … RELEASE … after 1800s … DONE ok=true status=200`.
 
-## What is still unverified (so you know where to look)
+## Where reports help most
 
-- Real X on desktop Chrome / Edge / Brave.
-- Themes on real X (every theme check so far used the simulated page), and the theme editor with a phone keyboard.
-- Firefox, desktop and Android (the package has never been run in Firefox).
+- The theme editor with a phone keyboard (the simulated page cannot show how a real on-screen keyboard behaves).
 - Very long waits: whether X still accepts a request that was parked for minutes or hours (some headers it sends may depend on the time the request was created). If the release fails, the chip says *load failed*, X's own **Retry** goes straight through, and the Diagnostics log shows it: that is exactly the report we need.
 - A release that ends with a long silence: after 90 seconds without an answer the button is free again (the reply still lands if it comes later).
 - The **Following** tab on a phone layout (the extension then cannot read which tab is selected and serves the newest waiting page).

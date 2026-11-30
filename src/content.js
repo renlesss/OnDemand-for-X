@@ -22,7 +22,7 @@
 
   /* ────────────────────────── configuration ────────────────────────── */
 
-  const VERSION = '0.9.8';
+  const VERSION = '1.0.0';
   const STORAGE_KEY = 'xod-settings';
   const THEMES_KEY = 'xod-themes';           // the person's own themes: { v: 1, list: [...] }, each one checked again when it is read
   const DEFAULTS = { enabled: true, lang: 'auto', theme: 'default' };

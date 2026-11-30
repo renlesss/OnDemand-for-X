@@ -120,14 +120,14 @@ First public release. Holds the Home timeline's next page until you press "Load 
 أول إصدار عام. يمسك الصفحة التالية من تايملاين الرئيسية إلى أن تضغط «جيب دفعة جديدة». الواجهة بـ 14 لغة. بدون جمع أي بيانات.
 ```
 
-## Release notes of version 0.9.8 (the first update)
+## Release notes of version 1.0.0 (the first update)
 
-```text field=notes-0-9-8-en max=500
-New: themes. Seven built-in looks for the extension's own panel and settings, and an editor to make your own (live preview; colours that are hard to read are refused) or to import and export one as a code. A theme only paints the extension's own interface: no code, no network, nothing on X's page changes. New icon. Interface in 14 languages.
+```text field=notes-1-0-0-en max=500
+Version 1.0, the first stable release. New since 0.9.1: themes. Seven built-in looks for the extension's own panel and settings, and an editor to make your own (live preview; colours that are hard to read are refused) or to import and export one as a code. A theme only paints the extension's own interface: no code, no network, nothing on X's page changes. New icon.
 ```
 
-```text field=notes-0-9-8-ar max=500
-جديد: الثيمات. سبعة أشكال جاهزة للوحة الإضافة وإعداداتها، ومحرّر تسوّي فيه ثيمك (معاينة مباشرة، والألوان اللي ما تنقرأ ما تنحفظ) أو تستورد ثيم وتصدّره ككود. الثيم يغيّر شكل واجهة الإضافة بس: بدون كود وبدون شبكة وبدون ما يلمس صفحة تويتر. أيقونة جديدة. الواجهة بـ 14 لغة.
+```text field=notes-1-0-0-ar max=500
+الإصدار 1.0، أول إصدار مستقر. الجديد منذ 0.9.1: الثيمات. سبعة أشكال جاهزة للوحة الإضافة وإعداداتها، ومحرّر تسوّي فيه ثيمك (معاينة مباشرة، والألوان اللي ما تنقرأ ما تنحفظ) أو تستورد ثيم وتصدّره ككود. الثيم يغيّر شكل واجهة الإضافة بس: بدون كود وبدون شبكة وبدون ما يلمس صفحة تويتر. أيقونة جديدة.
 ```
 
 ## Screenshot captions
