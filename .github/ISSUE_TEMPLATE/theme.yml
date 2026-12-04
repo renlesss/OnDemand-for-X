@@ -1,0 +1,36 @@
+name: Share a theme
+description: Send a theme for the gallery (a pull request that adds one file to themes/ is even better)
+labels: [theme]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! A theme is plain text, so this takes a minute. In the extension: settings → choose a theme → **Customize** → save, then **Export** and paste the code below. If you can, a pull request that adds `themes/<id>.json` saves the maintainer a step: [how to share a theme](https://github.com/renlesss/OnDemand-for-X/blob/main/CONTRIBUTING.md#share-a-theme).
+  - type: textarea
+    id: code
+    attributes:
+      label: Theme code
+      description: The text from **Export** (it starts with `{`), up to 16,000 characters. The maintainer checks it with the same checker as the extension.
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: Name to show as the author
+      description: Your name or a handle. Leave it empty to use your GitHub name.
+  - type: dropdown
+    id: license
+    attributes:
+      label: Licence
+      description: MIT keeps your name on the theme. CC0-1.0 gives it to the public domain.
+      options: [MIT, CC0-1.0]
+    validations:
+      required: true
+  - type: checkboxes
+    id: right
+    attributes:
+      label: Confirm
+      options:
+        - label: I made this theme, or I have the right to share it, and I release it under the licence above.
+          required: true

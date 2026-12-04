@@ -2,7 +2,7 @@
 
 A theme changes how the extension's **own** interface looks: the small status chip, the "Batch finished" panel and the settings sheet. It never touches X's page, and it cannot move, resize, hide or add anything to it.
 
-Pick one in the settings sheet (the sliders button, or *Settings* on the panel), under **Theme**. The choice is kept on your device, with the other two settings. The default theme looks exactly as the extension always did. You can also make your own, or import one somebody sent you: see [Your own themes](#your-own-themes).
+Pick one in the settings sheet (the sliders button, or *Settings* on the panel), under **Theme**. The choice is kept on your device, with the other two settings. The default theme looks exactly as the extension always did. You can also make your own, or import one somebody sent you or one from the [gallery](../themes/README.md): see [Your own themes](#your-own-themes).
 
 ## The themes that ship with the extension
 
@@ -71,7 +71,7 @@ A theme is plain data (JSON). There is no code in it, no URL, no image and no CS
 | `format` | yes | `1` |
 | `id` | yes | lowercase letters, digits and dashes, 1 to 32 characters, starting with a letter or a digit |
 | `name` | yes | plain text of 1 to 28 characters, or an object of such texts by language code (`{ "en": "Calm", "ar": "هادئ" }`) |
-| `author`, `license` | no | plain text, up to 40 and 24 characters |
+| `author`, `license` | no (yes for a theme in [`themes/`](../themes/README.md)) | plain text, up to 40 and 24 characters |
 | `mode` | yes | `auto` follows X's own light, dim and dark (both palettes are needed); `light` or `dark` always uses that palette |
 | `light`, `dark` | by `mode` | the seven colours below |
 | `radius` | no (`soft`) | corner shape: `soft` (as the default look), `round`, `sharp` |
@@ -127,6 +127,10 @@ The red of the chip's warning text (shown when the page hook is missing or silen
 - **It respects "reduce motion".** When the system asks for less motion, nothing moves: no entrance, no scene animation.
 - **Nothing runs while the panel is hidden.** The scenes move only while the panel is on screen, and only through `transform` and `opacity`. The pointer is followed only while the panel is on screen, at most once per frame, and moving it does not wake the extension's update loop.
 - **It fails open.** An unknown or damaged saved theme is the default theme. If painting a theme throws, the interface goes back to the default look and keeps working. If the theme files are missing from a build, the interface works without the picker.
+
+## Sharing a theme
+
+Themes that people made live in [`themes/`](../themes/README.md) and are shown in the [gallery](https://renlesss.github.io/OnDemand-for-X/#themes): one `.json` file each, in the format above with `author` and `license` (`MIT` or `CC0-1.0`) filled in. [CONTRIBUTING.md](../CONTRIBUTING.md#share-a-theme) says how to send one and what is checked: the strict mode of `validate` below, with no warnings allowed. A theme in `themes/` is not part of the extension: nobody gets it until they import it, and importing it gives it no more power than any other theme.
 
 ## Adding a theme to the extension
 

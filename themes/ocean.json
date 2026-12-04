@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "ocean",
+  "name": { "en": "Ocean", "ar": "محيط" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#eaf6fb", "fg": "#0b2a3a", "muted": "#3b6479", "border": "#b4dbeb", "soft": "#d3edf7", "accent": "#0a6a96", "accentFg": "#ffffff" },
+  "dark": { "bg": "#071e2b", "fg": "#e2f3fa", "muted": "#8dbad1", "border": "#14405a", "soft": "#0c2a3b", "accent": "#46c4f2", "accentFg": "#03202d" },
+  "radius": "round",
+  "shadow": "glow",
+  "pattern": { "type": "dots", "color": "accent", "opacity": 0.12, "scale": 1 },
+  "scene": { "type": "buddy", "color": "accent", "speed": 1 },
+  "motion": { "enter": "pop" }
+}

@@ -264,6 +264,22 @@ html[dir="rtl"] .compare tr.us th { box-shadow: inset -3px 0 0 var(--accent); }
 
 .langs { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 18px 0 22px; color: var(--ink); }
 
+/* the theme gallery */
+.body.wide { max-width: none; }
+.body.wide > .intro, .body.wide > .steps, .body.wide > p { max-width: 46rem; }
+.group { margin-top: 40px; font-size: 1.0625rem; line-height: 1.35; font-weight: 680; }
+.themes { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 34px 28px; margin: 18px 0 8px; }
+.themes + p, .themes + .group { margin-top: 32px; }
+.theme { min-width: 0; }
+.theme picture { display: block; margin-bottom: 14px; }
+.theme img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.theme h4 { margin: 0; color: var(--ink); font-size: 1.0625rem; line-height: 1.35; font-weight: 680; }
+.theme p { margin: .3em 0 0; font-size: .96875rem; }
+.theme .meta { font-size: .875rem; color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 14px; }
+.acts .btn[hidden] { display: none; }
+.btn-small { min-height: 40px; padding: 8px 16px; border-radius: 11px; font-size: .9375rem; }
+
 .faq details { border-top: 1px solid var(--line); }
 .faq details:last-child { border-bottom: 1px solid var(--line); }
 .faq summary { position: relative; cursor: pointer; list-style: none; padding: 18px 0; padding-inline-end: 40px; color: var(--ink); font-weight: 650; }

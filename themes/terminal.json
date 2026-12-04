@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "terminal",
+  "name": { "en": "Terminal", "ar": "طرفية" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "dark",
+  "dark": { "bg": "#040a05", "fg": "#c9f7cf", "muted": "#7fcf8c", "border": "#154d22", "soft": "#0b1a0e", "accent": "#3ddc5a", "accentFg": "#021006" },
+  "radius": "sharp",
+  "shadow": "glow",
+  "pattern": { "type": "grid", "color": "accent", "opacity": 0.09, "scale": 1 },
+  "motion": { "enter": "fade" }
+}

@@ -29,6 +29,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="docs/site/site.css">
 <script src="docs/site/demo.js" defer></script>
+<script src="docs/site/themes.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="glass" viewBox="0 0 30 45"><rect width="30" height="6" rx="2"/><rect y="39" width="30" height="6" rx="2"/><path d="M4 6L26 6L17.2 22.5L26 39L4 39L12.8 22.5Z"/></symbol></svg>
@@ -222,6 +223,224 @@
     <p><em>Automatic</em> follows the language of X, then your browser’s. English and Arabic are written by the author. The other twelve were drafted with AI and are waiting for native speakers to check them. Corrections are welcome: <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/CONTRIBUTING.md#translations">here is how</a>.</p>
   </div>
 </section>
+
+<!-- themes:start (made by `npm run themes:write`: change the files of themes/ or tools/lib/themes-pages.js, not this block) -->
+<section class="section" id="themes" aria-labelledby="themes-h">
+  <h2 id="themes-h">Themes</h2>
+  <div class="body wide" data-themes data-copy="Copy code" data-copied="Copied" data-failed="Could not copy">
+    <p class="intro">A theme changes how the extension’s own panel looks: colours, corners, a pattern, sometimes a small animation. It never touches X itself. Some come with the extension. The others are extra themes you can import, and anyone can add one.</p>
+    <ol class="steps">
+      <li><h3>Copy the code</h3><p>Press <em>Copy code</em> under one of the extra themes. It is a short text, with no program in it.</p></li>
+      <li><h3>Open the import box</h3><p>In the extension’s <em>Settings</em> choose <em>Theme</em>, then <em>Import</em>.</p></li>
+      <li><h3>Paste and press Add</h3><p>The extension checks the text, adds the theme and picks it.</p></li>
+    </ol>
+    <h3 class="group">Built into the extension</h3>
+    <ul class="themes">
+      <li class="theme" id="theme-default">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/default-dark.png">
+          <img src="docs/themes/default-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Default theme.">
+        </picture>
+        <h4><bdi>Default</bdi></h4>
+        <p>The plain look the extension always had.</p>
+        <p class="meta">Built in · follows X’s light and dark</p>
+      </li>
+      <li class="theme" id="theme-calm">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/calm-dark.png">
+          <img src="docs/themes/calm-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Calm theme.">
+        </picture>
+        <h4><bdi>Calm</bdi></h4>
+        <p>Soft greens, very round corners and a quiet dot pattern.</p>
+        <p class="meta">Built in · follows X’s light and dark</p>
+      </li>
+      <li class="theme" id="theme-midnight">
+        <picture>
+          <img src="docs/themes/midnight.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Midnight theme.">
+        </picture>
+        <h4><bdi>Midnight</bdi></h4>
+        <p>Deep blue, a little starfield and a strong shadow.</p>
+        <p class="meta">Built in · always dark</p>
+      </li>
+      <li class="theme" id="theme-sand">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/sand-dark.png">
+          <img src="docs/themes/sand-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Sand theme.">
+        </picture>
+        <h4><bdi>Sand</bdi></h4>
+        <p>Warm paper and teal. A small creature looks over the edge, follows your pointer with its eyes, blinks and hops.</p>
+        <p class="meta">Built in · follows X’s light and dark</p>
+      </li>
+      <li class="theme" id="theme-neon">
+        <picture>
+          <img src="docs/themes/neon.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Neon theme.">
+        </picture>
+        <h4><bdi>Neon</bdi></h4>
+        <p>Dark violet with a magenta button, a glowing edge and a grid. Confetti when the panel appears.</p>
+        <p class="meta">Built in · always dark</p>
+      </li>
+      <li class="theme" id="theme-paper">
+        <picture>
+          <img src="docs/themes/paper.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Paper theme.">
+        </picture>
+        <h4><bdi>Paper</bdi></h4>
+        <p>A squared notebook page, sharp corners, a hard shadow and a red pen button.</p>
+        <p class="meta">Built in · always light</p>
+      </li>
+      <li class="theme" id="theme-hourglass">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/hourglass-dark.png">
+          <img src="docs/themes/hourglass-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Hourglass theme.">
+        </picture>
+        <h4><bdi>Hourglass</bdi></h4>
+        <p>The project’s colours. An hourglass above the title turns over when the panel appears and runs while you wait.</p>
+        <p class="meta">Built in · follows X’s light and dark</p>
+      </li>
+    </ul>
+    <h3 class="group">More themes, to import</h3>
+    <ul class="themes">
+      <li class="theme" id="theme-cherry">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/cherry-dark.png">
+          <img src="docs/themes/cherry-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Cherry theme.">
+        </picture>
+        <h4><bdi>Cherry</bdi></h4>
+        <p>Cherry pink with tiny stars. Confetti when the panel pops in.</p>
+        <p class="meta">By <bdi>OnDemand for X</bdi> · MIT · follows X’s light and dark</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-cherry" data-name="Cherry" hidden>Copy code</button>
+          <a class="btn btn-secondary btn-small" href="themes/cherry.json" download>Download file</a>
+        </div>
+        <script type="application/json" id="code-cherry">{
+  "format": 1,
+  "id": "cherry",
+  "name": { "en": "Cherry", "ar": "كرز" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#fff1f4", "fg": "#38101c", "muted": "#7a3549", "border": "#f3b6c5", "soft": "#ffdae3", "accent": "#b8124f", "accentFg": "#ffffff" },
+  "dark": { "bg": "#240912", "fg": "#ffe4ec", "muted": "#e5a3b6", "border": "#5b2236", "soft": "#33101c", "accent": "#ff6b95", "accentFg": "#2b0612" },
+  "radius": "round",
+  "shadow": "strong",
+  "pattern": { "type": "stars", "color": "accent", "opacity": 0.1, "scale": 1 },
+  "scene": { "type": "burst", "color": "accent", "speed": 1 },
+  "motion": { "enter": "pop" }
+}</script>
+      </li>
+      <li class="theme" id="theme-mono">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/mono-dark.png">
+          <img src="docs/themes/mono-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Mono theme.">
+        </picture>
+        <h4><bdi>Mono</bdi></h4>
+        <p>Plain black and white, sharp corners, a hard shadow and thin stripes.</p>
+        <p class="meta">By <bdi>OnDemand for X</bdi> · MIT · follows X’s light and dark</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-mono" data-name="Mono" hidden>Copy code</button>
+          <a class="btn btn-secondary btn-small" href="themes/mono.json" download>Download file</a>
+        </div>
+        <script type="application/json" id="code-mono">{
+  "format": 1,
+  "id": "mono",
+  "name": { "en": "Mono", "ar": "أبيض وأسود" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#ffffff", "fg": "#000000", "muted": "#4a4a4a", "border": "#000000", "soft": "#efefef", "accent": "#000000", "accentFg": "#ffffff" },
+  "dark": { "bg": "#000000", "fg": "#ffffff", "muted": "#b5b5b5", "border": "#ffffff", "soft": "#1c1c1c", "accent": "#ffffff", "accentFg": "#000000" },
+  "radius": "sharp",
+  "shadow": "hard",
+  "pattern": { "type": "stripes", "color": "fg", "opacity": 0.05, "scale": 1 },
+  "motion": { "enter": "none" }
+}</script>
+      </li>
+      <li class="theme" id="theme-ocean">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/ocean-dark.png">
+          <img src="docs/themes/ocean-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Ocean theme.">
+        </picture>
+        <h4><bdi>Ocean</bdi></h4>
+        <p>Cool blues, bubble dots and a glow. A little creature peeks over the edge.</p>
+        <p class="meta">By <bdi>OnDemand for X</bdi> · MIT · follows X’s light and dark</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-ocean" data-name="Ocean" hidden>Copy code</button>
+          <a class="btn btn-secondary btn-small" href="themes/ocean.json" download>Download file</a>
+        </div>
+        <script type="application/json" id="code-ocean">{
+  "format": 1,
+  "id": "ocean",
+  "name": { "en": "Ocean", "ar": "محيط" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#eaf6fb", "fg": "#0b2a3a", "muted": "#3b6479", "border": "#b4dbeb", "soft": "#d3edf7", "accent": "#0a6a96", "accentFg": "#ffffff" },
+  "dark": { "bg": "#071e2b", "fg": "#e2f3fa", "muted": "#8dbad1", "border": "#14405a", "soft": "#0c2a3b", "accent": "#46c4f2", "accentFg": "#03202d" },
+  "radius": "round",
+  "shadow": "glow",
+  "pattern": { "type": "dots", "color": "accent", "opacity": 0.12, "scale": 1 },
+  "scene": { "type": "buddy", "color": "accent", "speed": 1 },
+  "motion": { "enter": "pop" }
+}</script>
+      </li>
+      <li class="theme" id="theme-sunset">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/themes/sunset-dark.png">
+          <img src="docs/themes/sunset-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Sunset theme.">
+        </picture>
+        <h4><bdi>Sunset</bdi></h4>
+        <p>Warm cream and burnt orange with soft waves. The panel rises in.</p>
+        <p class="meta">By <bdi>OnDemand for X</bdi> · MIT · follows X’s light and dark</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-sunset" data-name="Sunset" hidden>Copy code</button>
+          <a class="btn btn-secondary btn-small" href="themes/sunset.json" download>Download file</a>
+        </div>
+        <script type="application/json" id="code-sunset">{
+  "format": 1,
+  "id": "sunset",
+  "name": { "en": "Sunset", "ar": "غروب" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#fff3e8", "fg": "#3a1c10", "muted": "#7a4a38", "border": "#f0c8ae", "soft": "#fde0cb", "accent": "#c2410c", "accentFg": "#ffffff" },
+  "dark": { "bg": "#22120f", "fg": "#ffe8da", "muted": "#d9a68f", "border": "#4d2a22", "soft": "#301a15", "accent": "#ff8a4c", "accentFg": "#2b0f03" },
+  "radius": "round",
+  "shadow": "soft",
+  "pattern": { "type": "waves", "color": "accent", "opacity": 0.1, "scale": 1.2 },
+  "motion": { "enter": "rise" }
+}</script>
+      </li>
+      <li class="theme" id="theme-terminal">
+        <picture>
+          <img src="docs/themes/terminal.png" width="1144" height="576" loading="lazy" decoding="async" alt="The “Batch finished” panel in the Terminal theme.">
+        </picture>
+        <h4><bdi>Terminal</bdi></h4>
+        <p>Green on black like an old terminal, with sharp corners and a green glow.</p>
+        <p class="meta">By <bdi>OnDemand for X</bdi> · MIT · always dark</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-terminal" data-name="Terminal" hidden>Copy code</button>
+          <a class="btn btn-secondary btn-small" href="themes/terminal.json" download>Download file</a>
+        </div>
+        <script type="application/json" id="code-terminal">{
+  "format": 1,
+  "id": "terminal",
+  "name": { "en": "Terminal", "ar": "طرفية" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "dark",
+  "dark": { "bg": "#040a05", "fg": "#c9f7cf", "muted": "#7fcf8c", "border": "#154d22", "soft": "#0b1a0e", "accent": "#3ddc5a", "accentFg": "#021006" },
+  "radius": "sharp",
+  "shadow": "glow",
+  "pattern": { "type": "grid", "color": "accent", "opacity": 0.09, "scale": 1 },
+  "motion": { "enter": "fade" }
+}</script>
+      </li>
+    </ul>
+    <p>Made one you like? Share it: one file is enough. <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/CONTRIBUTING.md#share-a-theme">How to share a theme</a>.</p>
+    <p class="fine">A theme is plain data. The extension checks it before it uses it and refuses one that is hard to read. The pictures are the real extension on a simulated X page with made-up posts.</p>
+    <p class="visually-hidden" role="status" data-themes-status></p>
+  </div>
+</section>
+<!-- themes:end -->
 
 <section class="section" id="faq" aria-labelledby="faq-h">
   <h2 id="faq-h">Questions</h2>

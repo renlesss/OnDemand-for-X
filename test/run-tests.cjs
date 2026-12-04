@@ -3188,6 +3188,258 @@ async function main() {
     }
   });
 
+  /* ───────── themes: the gallery (the files in themes/, the checker, the pages and the Copy buttons) ───────── */
+
+  const GALLERY = require(path.join(ROOT, 'tools', 'lib', 'themes-data.js'));
+  const PAGES = require(path.join(ROOT, 'tools', 'lib', 'themes-pages.js'));
+
+  await test('themes gallery: every file in themes/ follows the rules of the gallery and is a theme the extension takes as it is', async () => {
+    const files = GALLERY.community();
+    assert(files.length >= 5, `themes/ should hold the five starter themes, it holds ${files.length} file(s)`);
+    for (const e of files) {
+      eq(e.errors, [], `themes/${e.file}`);
+      const r = THEMES.parseCode(e.text);
+      assert(r.ok, `themes/${e.file}: the Import button refuses it (${r.reason}): ${r.errors.join('; ')}`);
+      eq(r.warnings, [], `themes/${e.file}: warnings`);
+      eq([e.id, e.file], [r.theme.id, `${r.theme.id}.json`], 'the file is named after the id');
+    }
+    eq([...new Set(files.map((e) => e.id))].length, files.length, 'every id once');
+    for (const id of THEME_IDS) assert(!files.some((e) => e.id === id), `${id} is a built-in theme`);
+  });
+
+  await test('themes gallery: the checker refuses a wrong licence, no author, a wrong file name, a built-in or repeated id or name, a big file, a warning, a web address and odd files — and takes a good one', async () => {
+    const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'themes', 'sunset.json'), 'utf8'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xod-themes-'));
+    const mk = (over) => ({ ...base, ...over });
+    const without = (key) => { const r = { ...base }; delete r[key]; return r; };
+    // files: { 'name.json': object | text | null (a folder) } -> every problem, with the file it belongs to
+    const problems = (files) => {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir);
+      for (const [f, c] of Object.entries(files)) {
+        if (c === null) fs.mkdirSync(path.join(dir, f));
+        else fs.writeFileSync(path.join(dir, f), typeof c === 'string' ? c : `${JSON.stringify(c, null, 2)}\n`);
+      }
+      return GALLERY.community(dir).flatMap((e) => e.errors.map((m) => `${e.file}: ${m}`));
+    };
+    const refused = (files, re, what) => { const list = problems(files); assert(list.some((m) => re.test(m)), `${what}: expected ${re}, got ${list.join(' | ') || 'nothing'}`); };
+    try {
+      eq(problems({ 'sunset.json': base }), [], 'a good file');
+      eq(problems({ 'sunset.json': `﻿${JSON.stringify(base)}` }), [], 'a file that starts with a byte order mark (some Windows editors add one)');
+      eq(problems({ 'sunset.json': base, 'README.md': '# Themes', '.DS_Store': 'x', '.gitkeep': '' }), [], 'README.md and the files that start with a dot are left alone');
+      eq(problems({}), [], 'an empty folder');
+      eq(GALLERY.community(path.join(dir, 'not-there')), [], 'no folder at all');
+
+      refused({ 'sunset.json': mk({ license: 'GPL-3.0' }) }, /"license" must be one of: MIT, CC0-1\.0/, 'another licence');
+      refused({ 'sunset.json': mk({ license: 'mit' }) }, /"license" must be one of/, 'the licence in lower case');
+      refused({ 'sunset.json': without('license') }, /"license" must be one of/, 'no licence');
+      refused({ 'sunset.json': without('author') }, /"author" is required/, 'no author');
+      refused({ 'sunset.json': mk({ author: '' }) }, /^sunset\.json: author/, 'an empty author');
+      refused({ 'other.json': base }, /must be named after the theme's id: sunset\.json/, 'a file named differently from its id');
+      refused({ 'Sunset.json': base }, /must be named after the theme's id: sunset\.json/, 'the case of the file name counts');
+      refused({ 'calm.json': mk({ id: 'calm', name: 'Quiet' }) }, /the id "calm" belongs to a built-in theme/, 'a built-in id');
+      refused({ 'quiet.json': mk({ id: 'quiet', name: 'Calm' }) }, /is the name of the built-in theme calm/, 'a built-in name');
+      refused({ 'quiet.json': mk({ id: 'quiet', name: '  CALM ' }) }, /is the name of the built-in theme calm/, 'a built-in name in other letters');
+      refused({ 'one.json': mk({ id: 'one', name: 'Same' }), 'two.json': mk({ id: 'two', name: 'same' }) }, /^two\.json: the name "same" is already used by one\.json/, 'one name for two themes');
+      refused({ 'copy.json': base, 'sunset.json': base }, /^sunset\.json: the id "sunset" is already used by copy\.json/, 'one id for two files');
+      refused({ 'sunset.json': ' '.repeat(GALLERY.MAX_FILE) + JSON.stringify(base) }, /takes at most 16000/, 'a file that is too big for Import');
+      refused({ 'sunset.json': '{ not json' }, /not valid JSON/, 'a file that is not JSON');
+      refused({ 'sunset.json': '' }, /not valid JSON/, 'an empty file');
+      refused({ 'sunset.json': mk({ light: { ...base.light, muted: '#767676' } }) }, /could be easier to read.*no warnings/, 'a warning counts as an error');
+      refused({ 'sunset.json': mk({ light: { ...base.light, muted: '#8a8a8a' } }) }, /hard to read/, 'a colour that is hard to read');
+      refused({ 'sunset.json': mk({ css: 'body{display:none}' }) }, /css: unknown field/, 'a field that is not in the format');
+      refused({ 'sunset.json': mk({ name: 'See http://example.com' }) }, /not web addresses/, 'a web address in the name');
+      refused({ 'sunset.json': mk({ author: 'www.example.com' }) }, /not web addresses/, 'a web address as the author');
+      refused({ 'sunset.json': mk({ name: { en: 'Sunset', ar: 'https://example.com' } }) }, /not web addresses/, 'a web address in the name in another language');
+      refused({ 'notes.txt': 'hello' }, /only \.json theme files/, 'a file that is not a theme');
+      refused({ 'sunset.json.bak': 'x' }, /only \.json theme files/, 'a backup copy');
+      refused({ 'folder': null }, /folders do not belong/, 'a folder');
+      // every refusal is a message about its own file: a good file next to a bad one stays good
+      const mixed = problems({ 'sunset.json': base, 'bad.json': mk({ id: 'bad', name: 'Bad one', license: 'GPL-3.0' }) });
+      assert(mixed.length === 1 && mixed[0].startsWith('bad.json:'), `a good file next to a bad one: ${mixed.join(' | ')}`);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  await test('themes gallery: npm run check:themes fails on a bad file and passes on a good folder (the check that the CI runs on a pull request)', async () => {
+    const { spawnSync } = require('child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xod-themes-cli-'));
+    const cli = path.join(ROOT, 'tools', 'check-themes.js');
+    const run = (...args) => spawnSync(process.execPath, [cli, ...args], { env: { ...process.env, XOD_THEMES_DIR: dir }, encoding: 'utf8' });
+    try {
+      let r = run();
+      eq([r.status, /themes OK \(0 theme files in themes\/, 7 built in\)/.test(r.stdout)], [0, true], `an empty folder: ${r.stdout}${r.stderr}`);
+      const good = fs.readFileSync(path.join(ROOT, 'themes', 'sunset.json'), 'utf8');
+      fs.writeFileSync(path.join(dir, 'sunset.json'), good);
+      r = run();
+      eq([r.status, /themes OK \(1 theme file in themes\//.test(r.stdout)], [0, true], `a good file: ${r.stdout}${r.stderr}`);
+      fs.writeFileSync(path.join(dir, 'sunset.json'), good.replace('"MIT"', '"GPL-3.0"'));
+      r = run();
+      eq(r.status, 1, 'a wrong licence fails the check');
+      assert(/1 problem\(s\) in themes\/:\n - themes\/sunset\.json: "license" must be one of: MIT, CC0-1\.0/.test(r.stderr), `the message names the file and the rule: ${r.stderr}`);
+      eq(run('--write').status, 1, 'the pages are made only from the real themes/ folder, not from a made-up one');
+      const real = spawnSync(process.execPath, [cli], { encoding: 'utf8' });
+      eq(real.status, 0, `the real themes/ folder passes: ${real.stdout}${real.stderr}`);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  await test('themes gallery: the pages are made from the themes — repeatable, put once before the FAQ with nothing else touched, and every text escaped for the place it goes to', async () => {
+    const opts = { sizeOf: () => ({ width: 1144, height: 576 }) };
+    const entries = [...GALLERY.builtins(), ...GALLERY.community()];
+    const doc = '<!doctype html>\n<html><head>\n<script src="docs/site/demo.js" defer></script>\n</head><body>\n<section class="section" id="how">how</section>\n\n<section class="section" id="faq" aria-labelledby="faq-h">faq</section>\n</body></html>\n';
+    const once = PAGES.page(doc, 'en', entries, opts);
+    eq(PAGES.page(once, 'en', entries, opts), once, 'making the page again changes nothing');
+    assert(once.indexOf('id="how"') < once.indexOf('id="themes"') && once.indexOf('id="themes"') < once.indexOf('id="faq"'), 'the gallery goes between the other sections and the FAQ');
+    eq([once.split('docs/site/themes.js').length - 1, once.split('<!-- themes:start').length - 1, once.split('<!-- themes:end -->').length - 1], [1, 1, 1], 'one script, one block');
+    eq(once.replace(/<!-- themes:start[\s\S]*<!-- themes:end -->\n\n/, '').replace('<script src="docs/site/themes.js" defer></script>\n', ''), doc, 'everything else is exactly as it was');
+    // a changed theme changes the block and only the block
+    const one = entries.filter((e) => e.kind === 'builtin').slice(0, 2);
+    const smaller = PAGES.page(once, 'en', one, opts);
+    assert(!smaller.includes('id="theme-sunset"') && smaller.includes('id="theme-default"') && smaller.split('docs/site/themes.js').length === 2, 'the block follows the themes, the script is not added twice');
+    eq(smaller.slice(0, once.indexOf('<!-- themes:start')), once.slice(0, once.indexOf('<!-- themes:start')), 'the part before the block is untouched');
+    // the Arabic page reaches everything one folder up and shows Arabic names, for the built-in themes too
+    const ar = PAGES.page(doc.replace('docs/site/demo.js', '../docs/site/demo.js'), 'ar', entries, opts);
+    for (const part of ['src="../docs/site/themes.js"', 'src="../docs/themes/sunset-light.png"', 'srcset="../docs/themes/sunset-dark.png"', 'href="../themes/sunset.json"', '<h4><bdi>الافتراضي</bdi></h4>', '<h4><bdi>غروب</bdi></h4>']) assert(ar.includes(part), `the Arabic page: ${part}`);
+    assert(!/src="docs\//.test(ar) && !/href="themes\//.test(ar), 'the Arabic page has no path that starts in its own folder');
+    assert(once.includes('dir=') === false && once.includes('<h4><bdi>Default</bdi></h4>') && once.includes('<h4><bdi>Sunset</bdi></h4>'), 'the English page keeps the English names');
+    // a theme with one look has one picture, one with two looks has the dark one for a dark page
+    assert(/<picture>\s*<img src="docs\/themes\/midnight\.png"/.test(once) && /<source media="\(prefers-color-scheme: dark\)" srcset="docs\/themes\/sunset-dark\.png">/.test(once), 'pictures: one look, or both');
+    // only the themes that can be imported have Copy and Download; the code in the page is the file
+    for (const e of entries) {
+      const card = new RegExp(`<li class="theme" id="theme-${e.id}">[\\s\\S]*?</li>`).exec(once)[0];
+      eq([/data-copy-theme/.test(card), /download>/.test(card), /<script type="application\/json"/.test(card)], e.kind === 'community' ? [true, true, true] : [false, false, false], `${e.id}: the buttons`);
+      if (e.kind === 'community') eq(JSON.parse(new RegExp(`id="code-${e.id}">([\\s\\S]*?)</script>`).exec(card)[1]), JSON.parse(e.text), `${e.id}: the code in the page is the file`);
+    }
+    // text that came from a theme, whatever the checker let through, is escaped where it goes
+    const evil = { kind: 'community', id: 'evil', file: 'evil.json', text: '{"id":"evil"}', errors: [], theme: { ...THEMES.get('calm'), id: 'evil', name: { en: '</h4><img src=x onerror=alert(1)>&"\'' }, author: '"><script>alert(1)</script>', license: 'MIT' } };
+    const evilHtml = PAGES.section([evil], 'en', opts).replace(/<script type="application\/json"[\s\S]*?<\/script>/g, '');
+    assert(!/<img src=x|<script>alert|<\/h4><img/.test(evilHtml), `hostile text stayed text: ${evilHtml.match(/.*evil.*/g)}`);
+    assert(evilHtml.includes('&lt;/h4&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&quot;&#39;') && evilHtml.includes('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'), 'the hostile name and author are shown as plain text');
+    let thrown = '';
+    try { PAGES.card({ ...evil, text: '{"name":"</script><script>alert(1)"}' }, 'en', opts); } catch (e) { thrown = e.message; }
+    assert(/"<"/.test(thrown), `a code with a "<" cannot be put into a page: ${thrown}`);
+    const evilMd = PAGES.readme([{ ...evil, theme: { ...evil.theme, name: { en: '[click](javascript:alert(1)) ![x](y)\n# <b>' }, author: '*me* [x]' } }], opts);
+    const evilText = evilMd.replace(/<picture>[\s\S]*?<\/picture>/g, '');       // inside the picture it is an HTML attribute (escaped as such), not Markdown
+    assert(!/(^|[^\\])\[click\]\(/.test(evilText) && !/(^|[^\\])!\[x\]\(/.test(evilText) && !/<b>/.test(evilText), `hostile text stayed text in the Markdown: ${evilText.match(/### .*/g)}`);
+    eq(evilMd.split('\n').filter((l) => /^### /.test(l)).length, 1, 'a line break in a name does not start a second heading');
+  });
+
+  await test('themes gallery: the pages of the website and themes/README.md carry the gallery — a card for every built-in theme, a code in the page for every Copy button, and pictures that exist', async () => {
+    for (const [file, lang] of [['index.html', 'en'], ['ar/index.html', 'ar']]) {
+      const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
+      const up = lang === 'ar' ? '../' : '';
+      eq([html.split('<!-- themes:start').length - 1, html.split('<!-- themes:end -->').length - 1], [1, 1], `${file}: one generated block`);
+      assert(html.includes(`<script src="${up}docs/site/themes.js" defer></script>`), `${file}: loads themes.js`);
+      const ids = [...html.matchAll(/<li class="theme" id="theme-([a-z0-9-]+)">/g)].map((m) => m[1]);
+      for (const id of THEME_IDS) assert(ids.includes(id), `${file}: no card for the built-in theme ${id}`);
+      eq([...new Set(ids)].length, ids.length, `${file}: a card twice`);
+      for (const m of html.matchAll(/data-copy-theme="([^"]+)"/g)) {
+        const block = new RegExp(`<script type="application/json" id="${m[1]}">([\\s\\S]*?)</script>`).exec(html);
+        assert(block, `${file}: ${m[1]} has no code in the page`);
+        const r = THEMES.parseCode(block[1]);
+        assert(r.ok, `${file}: the code of ${m[1]} is refused by Import (${r.reason})`);
+      }
+      for (const m of html.matchAll(/(?:src|srcset)="((?:\.\.\/)?docs\/themes\/[^"]+)"/g)) assert(fs.existsSync(path.join(ROOT, lang === 'ar' ? 'ar' : '.', m[1])), `${file}: the picture ${m[1]} does not exist`);
+    }
+    const readme = fs.readFileSync(path.join(ROOT, 'themes', 'README.md'), 'utf8');
+    for (const m of readme.matchAll(/(?:src|srcset)="(\.\.\/docs\/themes\/[^"]+)"/g)) assert(fs.existsSync(path.join(ROOT, 'themes', m[1])), `themes/README.md: the picture ${m[1]} does not exist`);
+    for (const id of THEME_IDS) assert(readme.includes(`../docs/themes/${id}`), `themes/README.md: no picture of the built-in theme ${id}`);
+  });
+
+  await test('themes gallery: "Copy code" on the website puts the theme\'s text on the clipboard (with or without the clipboard API) and says so; without JavaScript only the download link is there', async () => {
+    const http = require('http');
+    const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+    const server = http.createServer((req, res) => {
+      const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+      if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(res);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const files = GALLERY.community();
+    const fileText = (f) => fs.readFileSync(path.join(ROOT, 'themes', f), 'utf8');
+    try {
+      for (const [url, lang] of [['/index.html', 'en'], ['/ar/index.html', 'ar']]) {
+        const W = PAGES.TEXT[lang];
+        const ctx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'], viewport: { width: 1280, height: 900 } });
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+        try {
+          await page.goto(base + url);
+          const buttons = page.locator('#themes [data-copy-theme]');
+          eq(await buttons.count(), files.length, `${lang}: a Copy button for every shared theme`);
+          eq(await page.locator('#themes .theme').count(), THEME_IDS.length + files.length, `${lang}: a card for every theme`);
+          for (let i = 0; i < files.length; i++) assert(await buttons.nth(i).isVisible(), `${lang}: Copy button ${i} is shown when JavaScript runs`);
+          for (const e of files) {
+            const button = page.locator(`[data-copy-theme="code-${e.id}"]`);
+            eq((await button.textContent()).trim(), W.copy, `${lang}: ${e.id}: the label before`);
+            await button.click();
+            eq(await page.evaluate(() => navigator.clipboard.readText()), fileText(e.file).replace(/\n$/, ''), `${lang}: ${e.id}: the clipboard holds the file`);
+            eq((await button.textContent()).trim(), W.copied, `${lang}: ${e.id}: the button says it is copied`);
+          }
+          if (lang === 'en') {
+            await sleep(2500);
+            eq((await page.locator('[data-copy-theme="code-sunset"]').textContent()).trim(), W.copy, 'the label comes back');
+          }
+          await sleep(150);       // the live region is emptied and filled again a moment after the click
+          assert((await page.locator('[data-themes-status]').textContent()).includes(`: ${W.copied}`), `${lang}: a screen reader is told`);
+          noErrors(errors);
+        } finally { await ctx.close(); }
+      }
+      // an old browser, or a page that is not on https: no clipboard API, the copy comes from a hidden box
+      const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await ctx2.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+        document.addEventListener('copy', () => { const a = document.activeElement; window.__copied = a && typeof a.value === 'string' ? a.value.slice(a.selectionStart, a.selectionEnd) : ''; });
+      });
+      const p2 = await ctx2.newPage();
+      try {
+        await p2.goto(`${base}/index.html`);
+        const button = p2.locator('[data-copy-theme="code-ocean"]');
+        await button.scrollIntoViewIfNeeded();
+        await button.click();
+        await sleep(150);
+        eq(await p2.evaluate(() => window.__copied), fileText('ocean.json').replace(/\n$/, ''), 'without the clipboard API the text is copied from a hidden box');
+        eq((await button.textContent()).trim(), PAGES.TEXT.en.copied, 'and the button says so');
+        eq(await p2.evaluate(() => document.querySelectorAll('textarea').length), 0, 'the hidden box is gone again');
+      } finally { await ctx2.close(); }
+      // without JavaScript there is nothing to press: the download links are the way
+      for (const url of ['/index.html', '/ar/index.html']) {
+        const ctx3 = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+        const p3 = await ctx3.newPage();
+        try {
+          await p3.goto(base + url);
+          const copy = p3.locator('#themes [data-copy-theme]');
+          for (let i = 0; i < await copy.count(); i++) assert(!(await copy.nth(i).isVisible()), `${url}: Copy button ${i} must stay hidden without JavaScript`);
+          const links = p3.locator('#themes a[download]');
+          eq(await links.count(), files.length, `${url}: a download link for every shared theme`);
+          const href = await links.first().getAttribute('href');
+          const res = await fetch(new URL(href, base + url));
+          eq([res.status, (await res.text()) === fileText(path.basename(href))], [200, true], `${url}: the link gives the file`);
+        } finally { await ctx3.close(); }
+      }
+    } finally { server.close(); }
+  });
+
+  await test('themes gallery: every shared theme imports in the extension exactly as it is — chosen at once, with its own colours', async () => {
+    const { ctx, page, errors } = await openHome(browser, { query: '?theme=light' });
+    try {
+      await page.click('#xod-gear');
+      for (const e of GALLERY.community()) {
+        await page.click('#xod-th-import');
+        await importCode(page, e.text);
+        const palette = e.theme.mode === 'dark' ? e.theme.dark : e.theme.light;       // X is in its light mode on this page
+        eq(await page.evaluate(() => [window.__xod.theme().id, getComputedStyle(document.getElementById('xod-switch')).backgroundColor]), [e.id, hexRgb(palette.accent)], `${e.file}: chosen and painted`);
+        eq(await page.textContent('#xod-th-msg'), LOCALES.en.codeAdded, `${e.file}: the person is told`);
+      }
+      const p = await pickerOf(page);
+      eq(p.ids, [...THEME_IDS, ...GALLERY.community().map((e) => e.id)], 'all of them, after the built-in ones');
+      noErrors(errors);
+    } finally { await ctx.close(); }
+  });
+
   /* ───────── layout and real input ───────── */
 
   await test('wheel (desktop): scrolling to the end shows the panel, last post readable above it, scrolling back is never blocked', async () => {

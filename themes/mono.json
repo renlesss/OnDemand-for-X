@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "mono",
+  "name": { "en": "Mono", "ar": "أبيض وأسود" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#ffffff", "fg": "#000000", "muted": "#4a4a4a", "border": "#000000", "soft": "#efefef", "accent": "#000000", "accentFg": "#ffffff" },
+  "dark": { "bg": "#000000", "fg": "#ffffff", "muted": "#b5b5b5", "border": "#ffffff", "soft": "#1c1c1c", "accent": "#ffffff", "accentFg": "#000000" },
+  "radius": "sharp",
+  "shadow": "hard",
+  "pattern": { "type": "stripes", "color": "fg", "opacity": 0.05, "scale": 1 },
+  "motion": { "enter": "none" }
+}

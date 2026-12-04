@@ -29,6 +29,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../docs/site/site.css">
 <script src="../docs/site/demo.js" defer></script>
+<script src="../docs/site/themes.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="glass" viewBox="0 0 30 45"><rect width="30" height="6" rx="2"/><rect y="39" width="30" height="6" rx="2"/><path d="M4 6L26 6L17.2 22.5L26 39L4 39L12.8 22.5Z"/></symbol></svg>
@@ -219,6 +220,224 @@
     <p>خيار <em>تلقائي</em> يستخدم لغة تويتر اللي تشوفها، وبعدها لغة المتصفح. الإنجليزي والعربي كتبهم صاحب المشروع، أما الـ12 لغة الثانية فانكتبت بمساعدة الذكاء الاصطناعي وتنتظر مراجعة ناطقين أصليين. التصحيحات مرحّب فيها: <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/CONTRIBUTING.md#translations">كيف</a>.</p>
   </div>
 </section>
+
+<!-- themes:start (made by `npm run themes:write`: change the files of themes/ or tools/lib/themes-pages.js, not this block) -->
+<section class="section" id="themes" aria-labelledby="themes-h">
+  <h2 id="themes-h">الثيمات</h2>
+  <div class="body wide" data-themes data-copy="نسخ الكود" data-copied="تم النسخ" data-failed="ما قدرت أنسخ">
+    <p class="intro">الثيم يغيّر شكل لوحة الإضافة نفسها: ألوان وزوايا وزخرفة وأحياناً حركة صغيرة، وما يلمس تويتر أبداً. بعضها جاهز مع الإضافة، والباقي ثيمات إضافية تستوردها، وأي أحد يقدر يضيف ثيم.</p>
+    <ol class="steps">
+      <li><h3>انسخ الكود</h3><p>اضغط <em>نسخ الكود</em> تحت أي ثيم من الثيمات الإضافية. هو نص قصير ما فيه أي برنامج.</p></li>
+      <li><h3>افتح خانة الاستيراد</h3><p>من <em>الإعدادات</em> في الإضافة اختر <em>المظهر</em>، ثم <em>استيراد</em>.</p></li>
+      <li><h3>الصق واضغط إضافة</h3><p>الإضافة تفحص النص، وتضيف الثيم وتختاره لك.</p></li>
+    </ol>
+    <h3 class="group">جاهزة مع الإضافة</h3>
+    <ul class="themes">
+      <li class="theme" id="theme-default">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/default-dark.png">
+          <img src="../docs/themes/default-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم الافتراضي.">
+        </picture>
+        <h4><bdi>الافتراضي</bdi></h4>
+        <p>الشكل البسيط اللي كانت عليه الإضافة دائماً.</p>
+        <p class="meta">جاهز مع الإضافة · يتبع وضع X الفاتح والداكن</p>
+      </li>
+      <li class="theme" id="theme-calm">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/calm-dark.png">
+          <img src="../docs/themes/calm-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم هادئ.">
+        </picture>
+        <h4><bdi>هادئ</bdi></h4>
+        <p>أخضر هادئ وزوايا مدوّرة جداً ونقاط خفيفة في الخلفية.</p>
+        <p class="meta">جاهز مع الإضافة · يتبع وضع X الفاتح والداكن</p>
+      </li>
+      <li class="theme" id="theme-midnight">
+        <picture>
+          <img src="../docs/themes/midnight.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم ليلي.">
+        </picture>
+        <h4><bdi>ليلي</bdi></h4>
+        <p>أزرق عميق ونجوم صغيرة وظل قوي.</p>
+        <p class="meta">جاهز مع الإضافة · داكن دائماً</p>
+      </li>
+      <li class="theme" id="theme-sand">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/sand-dark.png">
+          <img src="../docs/themes/sand-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم رملي.">
+        </picture>
+        <h4><bdi>رملي</bdi></h4>
+        <p>ورق دافئ وأخضر مزرق. مخلوق صغير يطل من حافة اللوحة، تتبع عيناه مؤشرك ويرمش ويقفز.</p>
+        <p class="meta">جاهز مع الإضافة · يتبع وضع X الفاتح والداكن</p>
+      </li>
+      <li class="theme" id="theme-neon">
+        <picture>
+          <img src="../docs/themes/neon.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم نيون.">
+        </picture>
+        <h4><bdi>نيون</bdi></h4>
+        <p>بنفسجي داكن وزر وردي وحافة متوهجة وشبكة. تتطاير قصاصات ملونة لما تظهر اللوحة.</p>
+        <p class="meta">جاهز مع الإضافة · داكن دائماً</p>
+      </li>
+      <li class="theme" id="theme-paper">
+        <picture>
+          <img src="../docs/themes/paper.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم ورقي.">
+        </picture>
+        <h4><bdi>ورقي</bdi></h4>
+        <p>ورقة دفتر مربعات وزوايا حادة وظل صلب وزر بلون قلم أحمر.</p>
+        <p class="meta">جاهز مع الإضافة · فاتح دائماً</p>
+      </li>
+      <li class="theme" id="theme-hourglass">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/hourglass-dark.png">
+          <img src="../docs/themes/hourglass-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم الساعة الرملية.">
+        </picture>
+        <h4><bdi>الساعة الرملية</bdi></h4>
+        <p>ألوان المشروع. ساعة رملية فوق العنوان تنقلب لما تظهر اللوحة وينزل رملها وأنت تنتظر.</p>
+        <p class="meta">جاهز مع الإضافة · يتبع وضع X الفاتح والداكن</p>
+      </li>
+    </ul>
+    <h3 class="group">ثيمات ثانية تستوردها</h3>
+    <ul class="themes">
+      <li class="theme" id="theme-cherry">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/cherry-dark.png">
+          <img src="../docs/themes/cherry-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم كرز.">
+        </picture>
+        <h4><bdi>كرز</bdi></h4>
+        <p>وردي كرزي ونجوم صغيرة. تتطاير قصاصات لما تظهر اللوحة بقفزة.</p>
+        <p class="meta">من <bdi>OnDemand for X</bdi> · MIT · يتبع وضع X الفاتح والداكن</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-cherry" data-name="كرز" hidden>نسخ الكود</button>
+          <a class="btn btn-secondary btn-small" href="../themes/cherry.json" download>تنزيل الملف</a>
+        </div>
+        <script type="application/json" id="code-cherry">{
+  "format": 1,
+  "id": "cherry",
+  "name": { "en": "Cherry", "ar": "كرز" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#fff1f4", "fg": "#38101c", "muted": "#7a3549", "border": "#f3b6c5", "soft": "#ffdae3", "accent": "#b8124f", "accentFg": "#ffffff" },
+  "dark": { "bg": "#240912", "fg": "#ffe4ec", "muted": "#e5a3b6", "border": "#5b2236", "soft": "#33101c", "accent": "#ff6b95", "accentFg": "#2b0612" },
+  "radius": "round",
+  "shadow": "strong",
+  "pattern": { "type": "stars", "color": "accent", "opacity": 0.1, "scale": 1 },
+  "scene": { "type": "burst", "color": "accent", "speed": 1 },
+  "motion": { "enter": "pop" }
+}</script>
+      </li>
+      <li class="theme" id="theme-mono">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/mono-dark.png">
+          <img src="../docs/themes/mono-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم أبيض وأسود.">
+        </picture>
+        <h4><bdi>أبيض وأسود</bdi></h4>
+        <p>أبيض وأسود صريح وزوايا حادة وظل صلب وخطوط رفيعة.</p>
+        <p class="meta">من <bdi>OnDemand for X</bdi> · MIT · يتبع وضع X الفاتح والداكن</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-mono" data-name="أبيض وأسود" hidden>نسخ الكود</button>
+          <a class="btn btn-secondary btn-small" href="../themes/mono.json" download>تنزيل الملف</a>
+        </div>
+        <script type="application/json" id="code-mono">{
+  "format": 1,
+  "id": "mono",
+  "name": { "en": "Mono", "ar": "أبيض وأسود" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#ffffff", "fg": "#000000", "muted": "#4a4a4a", "border": "#000000", "soft": "#efefef", "accent": "#000000", "accentFg": "#ffffff" },
+  "dark": { "bg": "#000000", "fg": "#ffffff", "muted": "#b5b5b5", "border": "#ffffff", "soft": "#1c1c1c", "accent": "#ffffff", "accentFg": "#000000" },
+  "radius": "sharp",
+  "shadow": "hard",
+  "pattern": { "type": "stripes", "color": "fg", "opacity": 0.05, "scale": 1 },
+  "motion": { "enter": "none" }
+}</script>
+      </li>
+      <li class="theme" id="theme-ocean">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/ocean-dark.png">
+          <img src="../docs/themes/ocean-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم محيط.">
+        </picture>
+        <h4><bdi>محيط</bdi></h4>
+        <p>أزرق بارد ونقاط كالفقاعات وتوهج. مخلوق صغير يطل من حافة اللوحة.</p>
+        <p class="meta">من <bdi>OnDemand for X</bdi> · MIT · يتبع وضع X الفاتح والداكن</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-ocean" data-name="محيط" hidden>نسخ الكود</button>
+          <a class="btn btn-secondary btn-small" href="../themes/ocean.json" download>تنزيل الملف</a>
+        </div>
+        <script type="application/json" id="code-ocean">{
+  "format": 1,
+  "id": "ocean",
+  "name": { "en": "Ocean", "ar": "محيط" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#eaf6fb", "fg": "#0b2a3a", "muted": "#3b6479", "border": "#b4dbeb", "soft": "#d3edf7", "accent": "#0a6a96", "accentFg": "#ffffff" },
+  "dark": { "bg": "#071e2b", "fg": "#e2f3fa", "muted": "#8dbad1", "border": "#14405a", "soft": "#0c2a3b", "accent": "#46c4f2", "accentFg": "#03202d" },
+  "radius": "round",
+  "shadow": "glow",
+  "pattern": { "type": "dots", "color": "accent", "opacity": 0.12, "scale": 1 },
+  "scene": { "type": "buddy", "color": "accent", "speed": 1 },
+  "motion": { "enter": "pop" }
+}</script>
+      </li>
+      <li class="theme" id="theme-sunset">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/themes/sunset-dark.png">
+          <img src="../docs/themes/sunset-light.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم غروب.">
+        </picture>
+        <h4><bdi>غروب</bdi></h4>
+        <p>كريمي دافئ وبرتقالي محروق وموجات خفيفة. اللوحة تطلع من تحت.</p>
+        <p class="meta">من <bdi>OnDemand for X</bdi> · MIT · يتبع وضع X الفاتح والداكن</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-sunset" data-name="غروب" hidden>نسخ الكود</button>
+          <a class="btn btn-secondary btn-small" href="../themes/sunset.json" download>تنزيل الملف</a>
+        </div>
+        <script type="application/json" id="code-sunset">{
+  "format": 1,
+  "id": "sunset",
+  "name": { "en": "Sunset", "ar": "غروب" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#fff3e8", "fg": "#3a1c10", "muted": "#7a4a38", "border": "#f0c8ae", "soft": "#fde0cb", "accent": "#c2410c", "accentFg": "#ffffff" },
+  "dark": { "bg": "#22120f", "fg": "#ffe8da", "muted": "#d9a68f", "border": "#4d2a22", "soft": "#301a15", "accent": "#ff8a4c", "accentFg": "#2b0f03" },
+  "radius": "round",
+  "shadow": "soft",
+  "pattern": { "type": "waves", "color": "accent", "opacity": 0.1, "scale": 1.2 },
+  "motion": { "enter": "rise" }
+}</script>
+      </li>
+      <li class="theme" id="theme-terminal">
+        <picture>
+          <img src="../docs/themes/terminal.png" width="1144" height="576" loading="lazy" decoding="async" alt="لوحة «خلصت الدفعة» بثيم طرفية.">
+        </picture>
+        <h4><bdi>طرفية</bdi></h4>
+        <p>أخضر على أسود مثل الطرفيات القديمة، بزوايا حادة وتوهج أخضر.</p>
+        <p class="meta">من <bdi>OnDemand for X</bdi> · MIT · داكن دائماً</p>
+        <div class="acts">
+          <button class="btn btn-secondary btn-small" type="button" data-copy-theme="code-terminal" data-name="طرفية" hidden>نسخ الكود</button>
+          <a class="btn btn-secondary btn-small" href="../themes/terminal.json" download>تنزيل الملف</a>
+        </div>
+        <script type="application/json" id="code-terminal">{
+  "format": 1,
+  "id": "terminal",
+  "name": { "en": "Terminal", "ar": "طرفية" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "dark",
+  "dark": { "bg": "#040a05", "fg": "#c9f7cf", "muted": "#7fcf8c", "border": "#154d22", "soft": "#0b1a0e", "accent": "#3ddc5a", "accentFg": "#021006" },
+  "radius": "sharp",
+  "shadow": "glow",
+  "pattern": { "type": "grid", "color": "accent", "opacity": 0.09, "scale": 1 },
+  "motion": { "enter": "fade" }
+}</script>
+      </li>
+    </ul>
+    <p>سويت ثيم عجبك؟ شاركه، يكفي ملف واحد. <a href="https://github.com/renlesss/OnDemand-for-X/blob/main/CONTRIBUTING.md#share-a-theme">كيف تشارك ثيم</a>.</p>
+    <p class="fine">الثيم نص بيانات بس. الإضافة تفحصه قبل ما تستخدمه، وترفض اللي يصعب قراءته. الصور مرسومة بالإضافة الحقيقية على صفحة تويتر تجريبية فيها منشورات مختلقة.</p>
+    <p class="visually-hidden" role="status" data-themes-status></p>
+  </div>
+</section>
+<!-- themes:end -->
 
 <section class="section" id="faq" aria-labelledby="faq-h">
   <h2 id="faq-h">أسئلة</h2>

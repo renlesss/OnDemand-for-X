@@ -62,6 +62,8 @@ The chip shows the state: *active* · *waiting for you* (a batch is waiting for 
 
 The slider icon opens the settings: on/off, language, theme (seven built-in looks, and your own: editor, import, export) and a **Diagnostics** box with a text you can copy when you report a problem.
 
+**Themes:** seven are built in, and more are in the [theme gallery](https://renlesss.github.io/OnDemand-for-X/#themes): copy a code, press *Import*. You can [share yours](CONTRIBUTING.md#share-a-theme) too.
+
 **Languages:** Available in 14 languages, including Arabic and English. Some translations are AI-assisted and still need native-speaker review ([how](CONTRIBUTING.md#translations)).
 
 ## Status — what has been tested

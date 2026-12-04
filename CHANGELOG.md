@@ -4,6 +4,14 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Added
+- **A theme gallery.** The new `themes/` folder holds five more themes you can import (Sunset, Ocean, Mono, Cherry and Terminal, under MIT), and the website, in English and in Arabic, has a new *Themes* section with a picture of every theme, the seven built-in ones too, in X's light and dark. Each theme you can import has a *Copy code* button (its code is already in the page, so pressing it loads nothing; without JavaScript there is a download link instead). The same list is in [themes/README.md](themes/README.md). The pictures are drawn by the real extension on the simulated X page (`npm run themes:images`) and the pages are made from the files (`npm run themes:write`). The extension itself is unchanged: a theme is imported with the *Import* button, as before.
+- **Share a theme.** Anyone can add a theme with a pull request that adds one file to `themes/`, or with the new *Share a theme* issue form; the steps are in [CONTRIBUTING.md](CONTRIBUTING.md#share-a-theme). `npm run check` now runs `npm run check:themes`, which refuses a theme that has an error or a warning, a file that is not named after its `id`, no author, a licence other than MIT or CC0-1.0, an `id` or a name that is already taken, a name or an author that is a web address, and a file of more than 16,000 characters.
+- Seven tests for the gallery: each rule of the checker (every refusal, and a good file), the checker as the CI runs it, the pages (repeatable, every text escaped, nothing else in the page changed), the *Copy code* buttons in a real browser (with and without the clipboard API, without JavaScript, in both languages), and that every shared theme imports in the extension exactly as it is.
+
+### Changed
+- Both READMEs, `docs/THEMES.md` and the pull request template point to the gallery and to how to share a theme.
+
 ## [1.0.0] — 2026-11-30
 
 The first stable release. The extension itself is the same as in 0.9.8; what changes is how the project describes it.

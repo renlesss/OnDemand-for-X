@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "sunset",
+  "name": { "en": "Sunset", "ar": "غروب" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#fff3e8", "fg": "#3a1c10", "muted": "#7a4a38", "border": "#f0c8ae", "soft": "#fde0cb", "accent": "#c2410c", "accentFg": "#ffffff" },
+  "dark": { "bg": "#22120f", "fg": "#ffe8da", "muted": "#d9a68f", "border": "#4d2a22", "soft": "#301a15", "accent": "#ff8a4c", "accentFg": "#2b0f03" },
+  "radius": "round",
+  "shadow": "soft",
+  "pattern": { "type": "waves", "color": "accent", "opacity": 0.1, "scale": 1.2 },
+  "motion": { "enter": "rise" }
+}

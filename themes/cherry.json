@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "cherry",
+  "name": { "en": "Cherry", "ar": "كرز" },
+  "author": "OnDemand for X",
+  "license": "MIT",
+  "mode": "auto",
+  "light": { "bg": "#fff1f4", "fg": "#38101c", "muted": "#7a3549", "border": "#f3b6c5", "soft": "#ffdae3", "accent": "#b8124f", "accentFg": "#ffffff" },
+  "dark": { "bg": "#240912", "fg": "#ffe4ec", "muted": "#e5a3b6", "border": "#5b2236", "soft": "#33101c", "accent": "#ff6b95", "accentFg": "#2b0612" },
+  "radius": "round",
+  "shadow": "strong",
+  "pattern": { "type": "stars", "color": "accent", "opacity": 0.1, "scale": 1 },
+  "scene": { "type": "burst", "color": "accent", "speed": 1 },
+  "motion": { "enter": "pop" }
+}
